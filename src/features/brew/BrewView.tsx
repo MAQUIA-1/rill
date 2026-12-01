@@ -22,6 +22,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
   const [connection, setConnection] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const ready = state.stage === 'ready'
   const brewing = state.stage === 'brewing'
   const finished = state.stage === 'finished'
   const recipe = brewing || finished ? state.recipe : selected
@@ -47,6 +48,14 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
     || (state.zeroShift ? '영점 또는 무게 급변 감지' : state.negative ? '음수 무게 감지' : '')
   const connectionLabel = state.scale.kind === 'ready' ? `저울 연결 설정 · ${state.scale.name ?? '연결됨'}` : '저울 연결 설정'
 
+  const connecting = state.scale.kind === 'connecting' || (state.stage === 'idle' && busy)
+  const awaitingSample = state.stage === 'idle' && state.scale.kind === 'ready'
+  const primaryLabel = brewing ? '추출 완료' : finished ? '새 추출' : ready ? '추출 시작'
+    : connecting ? '저울 연결 중' : awaitingSample ? '첫 측정 대기 중' : '저울 연결'
+  const primaryIcon = brewing ? 'finish' : finished ? 'reset' : ready ? 'play' : 'bluetooth'
+  const viewLabel = overview ? '확대 보기' : '전체 보기'
+  const canChangeView = brewing || finished || (showGuide && !!guide)
+
   async function connectionAction(action: () => Promise<void>, closeWhenReady: boolean) {
     setBusy(true)
     setError('')
@@ -60,23 +69,20 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
     }
   }
 
-  function clearSession() {
-    if (!window.confirm('완료한 추출을 지울까요?')) return false
-    engine.reset()
-    setView(undefined)
-    return true
-  }
-
   function primary() {
     setError('')
     if (brewing) {
       engine.finish()
       setView(undefined)
-      return
+    } else if (finished) {
+      if (engine.samples.length && !window.confirm('완료한 추출을 지우고 새로 준비할까요?')) return
+      engine.reset()
+      setView(undefined)
+    } else if (ready) {
+      if (engine.start(selected)) setView(undefined)
+    } else {
+      setConnection(true)
     }
-    if (finished && !clearSession()) return
-    if (engine.start(selected)) setView(undefined)
-    else if (engine.snapshot().stage === 'idle') setConnection(true)
   }
 
   return <section className="brew-screen" aria-label="브루잉">
@@ -106,19 +112,20 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
     {reminders?.length ? <BrewReminder engine={engine} reminders={reminders} meta={meta} />
       : <div className="brew-meta">{meta}</div>}
     <div className="brew-actions">
-      {finished
-        ? <button className="icon-button" type="button" aria-label="세션 초기화" title="세션 초기화" onClick={clearSession}><Icon name="reset" /></button>
-        : <button className="icon-button" type="button" aria-label="저울 영점 조정" title="저울 영점 조정"
-          disabled={state.stage !== 'ready' || state.tarePending || state.overloaded || !driver?.capabilities.tare}
-          onClick={() => { setError(''); void engine.tare().catch((cause: Error) => setError(cause.message)) }}><Icon name="tare" /></button>}
-      <button className="primary brew-primary" type="button" aria-label={brewing ? '추출 완료' : finished ? '새 추출' : '추출 시작'}
-        title={brewing ? '추출 완료' : finished ? '새 추출' : '추출 시작'}
-        disabled={state.tarePending || (!brewing && !finished && state.overloaded)} onClick={primary}>
-        <Icon name={brewing ? 'finish' : 'play'} />
+      {ready && driver?.capabilities.tare &&
+        <button className="icon-button brew-tare" type="button" aria-label="저울 영점 조정" title="저울 영점 조정"
+          disabled={state.tarePending || state.overloaded}
+          onClick={() => { setError(''); void engine.tare().catch((cause: Error) => setError(cause.message)) }}>
+          <Icon name="tare" />
+        </button>}
+      <button className="primary brew-primary" type="button" aria-label={primaryLabel} title={primaryLabel}
+        disabled={connecting || awaitingSample || (ready && (state.tarePending || state.overloaded))} onClick={primary}>
+        <Icon name={primaryIcon} />
       </button>
-      <button className="icon-button" type="button" aria-label="전체 보기" title={overview ? '라이브 보기' : '전체 보기'} aria-pressed={overview} onClick={() => setView(!overview)}>
+      {canChangeView && <button className="icon-button brew-viewport" type="button"
+        aria-label={viewLabel} title={viewLabel} onClick={() => setView(!overview)}>
         <Icon name={overview ? 'live' : 'overview'} />
-      </button>
+      </button>}
     </div>
     {connection && <ConnectionSheet status={error ? { ...state.scale, message: error } : state.scale} current={driver?.id} busy={busy} showGuide={showGuide}
       hasRecipe={!!recipe} supportsDot={supportsDot} brewing={brewing} close={() => setConnection(false)} toggleGuide={setGuide}

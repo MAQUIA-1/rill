@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useRef } from 'react'
-import type { BrewEngine } from '../../core/brew/engine'
+import type { BrewEngine, Point } from '../../core/brew/engine'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
 import { animateVisible } from '../motion/animation'
 import { formatTime, plot, projectX, samplePath, viewport } from './projection'
@@ -52,7 +52,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
     const ticks = node.querySelector<SVGGElement>('[data-ticks]')!
     const hint = node.querySelector<SVGPathElement>('[data-guide]')!
     const line = node.querySelector<SVGPathElement>('[data-actual]')!
-    const point = node.querySelector<SVGCircleElement>('[data-point]')!
+    const endpoint = node.querySelector<SVGGElement>('[data-endpoint]')!
     const needle = node.querySelector<SVGLineElement>('[data-needle]')!
     const clock = node.querySelector<SVGTextElement>('[data-clock]')!
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -68,12 +68,16 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
     let targetLow = low
     let last = 0
     let previousStage = engine.snapshot().stage
+    let previousTail: Point | undefined
+    let displayedWeight: number | undefined
+    let wasLive = false
     const animation = animateVisible(node, (now) => {
       const { guide: model, showGuide, overview } = options.current
       const guide = showGuide ? model : undefined
       const state = engine.snapshot()
       const elapsed = engine.elapsed(now)
       const limits = engine.limits
+      const tail = engine.lastMeasuredPoint
       const dt = Math.min(48, now - (last || now))
       last = now
       if (model !== previousGuide || (previousStage === 'finished' && state.stage !== 'finished')) {
@@ -91,10 +95,15 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       const ease = motion.matches ? 1 : 1 - Math.exp(-dt / 60)
       high = Math.abs(high - targetHigh) < 0.05 ? targetHigh : high + (targetHigh - high) * ease
       low = Math.abs(low - targetLow) < 0.05 ? targetLow : low + (targetLow - low) * ease
+      // Keep the last measured endpoint in range while the axis eases outwards.
+      if (tail) {
+        high = Math.max(high, tail.sample.weightG)
+        low = Math.min(low, tail.sample.weightG)
+      }
       const view = viewport(elapsed, guide ? guideTimelineEnd(guide) : model?.duration ?? 0, zoom)
       const x = (sec: number) => projectX(view, sec)
       const y = (g: number) => plot.bottom - (g - low) / (high - low) * (plot.bottom - plot.top)
-      const cursor = x(elapsed)
+      const cursor = zoom === 0 ? center : x(elapsed)
       const tickStep = high <= 60 ? 20 : high <= 120 && low === 0 ? 30 : Math.max(20, Math.round((targetHigh - targetLow) / 70) * 20)
       const weights: number[] = []
       for (let g = Math.ceil(low / tickStep) * tickStep; g <= high; g += tickStep) weights.push(g)
@@ -145,10 +154,29 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         }]
       }))
       set(line, { d: samplePath(engine.samples, view, elapsed, y) })
-      const tail = engine.samples.at(-1)
-      if (tail && !tail.sample.overload && (state.stage === 'finished' || state.scale.kind === 'ready')) {
-        set(point, { cx: x(tail.elapsedSec), cy: y(tail.sample.weightG), visibility: 'visible' })
-      } else set(point, { visibility: 'hidden' })
+      const current = state.stage === 'brewing' && state.scale.kind === 'ready' && !state.overloaded
+      const stale = state.stage === 'brewing' ? !current : !!state.endedWith
+      if (tail) {
+        const measured = tail.sample.weightG
+        const previous = displayedWeight ?? measured
+        const discontinuity = tail !== previousTail && tail.breakBefore
+        const snap = !current || !wasLive || motion.matches || discontinuity || Math.abs(previous - measured) < 0.01
+        displayedWeight = snap ? measured : previous + (measured - previous) * ease
+        const endpointX = current ? cursor : x(tail.elapsedSec)
+        if (endpointX >= plot.left && endpointX <= plot.right) {
+          const endpointWeight = Math.max(low, Math.min(high, displayedWeight))
+          set(endpoint, {
+            transform: `translate(${endpointX} ${y(endpointWeight)})`,
+            visibility: 'visible',
+            'data-state': current ? 'live' : stale ? 'stale' : 'settled',
+          })
+        } else set(endpoint, { visibility: 'hidden', 'data-state': 'settled' })
+      } else {
+        displayedWeight = undefined
+        set(endpoint, { visibility: 'hidden', 'data-state': 'settled' })
+      }
+      previousTail = tail
+      wasLive = current
       set(needle, { x1: cursor, x2: cursor })
       set(clock, { x: Math.max(49, Math.min(313, cursor)) })
       const time = formatTime(elapsed)
@@ -171,10 +199,13 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       <path data-guide="" className="guide-line" />
       <g data-labels="" />
       <path data-actual="" className="actual-line" />
-      <circle data-point="" r="4.5" visibility="hidden" className="actual-point" />
     </g>
     <g clipPath={`url(#${id}-time)`} textAnchor="middle"><g data-timeline="" /><g data-reminders="" /><g data-ticks="" /></g>
     <line data-needle="" x1={center} x2={center} y1="42" y2="351" className="playhead" />
     <text data-clock="" className="chart-clock" x={center} y="27" textAnchor="middle">00:00</text>
+    <g data-endpoint="" visibility="hidden" className="actual-endpoint">
+      <circle data-pulse="" r="5" className="actual-pulse" />
+      <circle data-point="" r="4.5" className="actual-point" />
+    </g>
   </svg>
 })

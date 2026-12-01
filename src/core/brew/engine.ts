@@ -31,6 +31,7 @@ export class BrewEngine {
   private lastPacket?: ScaleSample
   private breakNext = true
   private points: Point[] = []
+  private lastPoint?: Point
   private minimum = 0
   private maximum = 0
 
@@ -42,6 +43,7 @@ export class BrewEngine {
   }
   snapshot = () => this.state
   get samples(): readonly Point[] { return this.points }
+  get lastMeasuredPoint() { return this.lastPoint }
   get limits() { return { min: this.minimum, max: this.maximum } }
   get currentDriver() { return this.driver }
   elapsed(atMs = this.now()) {
@@ -71,6 +73,7 @@ export class BrewEngine {
     this.startMs = at
     this.finishMs = undefined
     this.points = []
+    this.lastPoint = undefined
     this.minimum = this.maximum = 0
     this.flow.clear()
     this.breakNext = true
@@ -91,6 +94,7 @@ export class BrewEngine {
     if (this.state.stage !== 'finished') return
     this.startMs = this.finishMs = undefined
     this.points = []
+    this.lastPoint = undefined
     this.minimum = this.maximum = 0
     this.update({
       stage: this.state.scale.kind === 'ready' && !!this.lastPacket ? 'ready' : 'idle',
@@ -170,8 +174,10 @@ export class BrewEngine {
     const stage = this.state.stage === 'idle' ? 'ready' : this.state.stage
     const flowGps = sample.overload ? undefined : this.flow.add(sample)
     if (stage === 'brewing' && this.startMs !== undefined && sample.receivedAtMs >= this.startMs) {
-      this.points.push(Object.freeze({ elapsedSec: this.elapsed(sample.receivedAtMs), breakBefore: this.breakNext || gap || suspectedZeroShift, sample }))
+      const point = Object.freeze({ elapsedSec: this.elapsed(sample.receivedAtMs), breakBefore: this.breakNext || gap || suspectedZeroShift, sample })
+      this.points.push(point)
       if (!sample.overload) {
+        this.lastPoint = point
         this.minimum = Math.min(this.minimum, sample.weightG)
         this.maximum = Math.max(this.maximum, sample.weightG)
       }

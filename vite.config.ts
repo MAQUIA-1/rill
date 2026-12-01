@@ -10,19 +10,21 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,
+      includeAssets: ['rill-32.png', 'rill-180.png'],
       manifest: {
         name: 'rill',
         short_name: 'rill',
         description: '핸드드립 추출 계측과 레시피',
         lang: 'ko',
         display: 'standalone',
-        theme_color: '#f5f6f2',
-        background_color: '#f5f6f2',
+        theme_color: '#15191C',
+        background_color: '#15191C',
         start_url: './',
         scope: './',
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: 'rill-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'rill-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'rill-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

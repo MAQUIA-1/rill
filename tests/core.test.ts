@@ -92,6 +92,7 @@ describe('brew engine', () => {
     expect(engine.snapshot()).toMatchObject({ stage: 'finished', endedWith: 'stale' })
     engine.reset()
     expect(engine.samples).toEqual([])
+    expect(engine.lastMeasuredPoint).toBeUndefined()
     engine.dispose()
   })
 
@@ -107,6 +108,7 @@ describe('brew engine', () => {
     replay.add(400, -2, false, -1.5)
     expect(engine.snapshot()).toMatchObject({ negative: true, zeroShift: true, reading: { flowGps: -1.5 } })
     replay.add(490, -3000, true)
+    expect(engine.lastMeasuredPoint?.sample.weightG).toBe(-2)
     replay.add(580, -1)
     replay.add(1200, 10)
     await replay.adapter.disconnect()
