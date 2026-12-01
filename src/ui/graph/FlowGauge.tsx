@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
-import type { BrewEngine } from '../../core/brew/engine'
+import type { BrewEngine, Point } from '../../core/brew/engine'
 import type { Guide } from '../../core/recipe/recipe'
 import { animateVisible, spring } from '../motion/animation'
 
@@ -19,8 +19,15 @@ const centeredTrack = (() => {
   return 'M' + top.join('L') + 'L' + bottom.reverse().join('L') + 'Z'
 })()
 
-export const FlowGauge = memo(function FlowGauge({ engine, guide }: { engine: BrewEngine; guide?: Guide }) {
+export const FlowGauge = memo(function FlowGauge({ engine, guide, review }: { engine: BrewEngine; guide?: Guide; review?: Point | null }) {
   const svg = useRef<SVGSVGElement>(null)
+  const selection = useRef(review)
+  const wake = useRef<() => void>(() => {})
+  useEffect(() => {
+    selection.current = review
+    wake.current()
+  }, [review])
+
   useEffect(() => {
     const node = svg.current!
     const membrane = node.querySelector('path')!
@@ -43,7 +50,8 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide }: { engine: Br
       stage = current.stage
       const elapsed = engine.elapsed(now)
       const available = (stage === 'finished' || current.scale.kind === 'ready') && !current.overloaded
-      const flow = available ? current.reading?.flowGps : undefined
+      const historical = selection.current
+      const flow = historical !== undefined ? historical?.flowGps : available ? current.reading?.flowGps : undefined
       const reference = stage === 'finished' || !guide ? undefined
         : guide.phases.find((phase) => elapsed >= phase.start && elapsed < phase.end)?.flowGps ?? 0
       const track = reference === undefined ? flatTrack : centeredTrack
@@ -63,7 +71,7 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide }: { engine: Br
       }
       const dt = Math.min(0.045, (now - (last || now)) / 1000)
       last = now
-      spring(actual, position, dt, motion.matches || !hadReading || flow === undefined)
+      spring(actual, position, dt, motion.matches || historical !== undefined || !hadReading || flow === undefined)
       hadReading = flow !== undefined
 
       const stretch = 1 + Math.min(0.24, Math.abs(actual.velocity) / 450)
@@ -74,8 +82,9 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide }: { engine: Br
       }
       return current.stage === 'brewing' || actual.velocity !== 0
     })
+    wake.current = animation.invalidate
     const unsubscribe = engine.subscribe(animation.invalidate)
-    return () => { unsubscribe(); animation.dispose() }
+    return () => { unsubscribe(); animation.dispose(); wake.current = () => {} }
   }, [engine, guide])
   return <svg ref={svg} className="flow-gauge" viewBox="0 0 150 34" aria-hidden="true">
     <path fill="var(--track)" d={flatTrack} />

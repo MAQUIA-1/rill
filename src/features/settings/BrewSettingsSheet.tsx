@@ -3,7 +3,8 @@ import type { ScaleStatus } from '../../core/scale/types'
 
 export const bluetoothAvailable = () => window.isSecureContext && !!navigator.bluetooth
 
-export function ConnectionSheet({ status, current, showGuide, hasRecipe, busy, supportsDot, brewing, choose, disconnect, toggleGuide, close }: {
+export function BrewSettingsSheet({ mode, status, current, showGuide, hasRecipe, busy, supportsDot, brewing, choose, disconnect, toggleGuide, close }: {
+  mode: 'settings' | 'connect'
   status: ScaleStatus
   current?: string
   showGuide: boolean
@@ -19,7 +20,7 @@ export function ConnectionSheet({ status, current, showGuide, hasRecipe, busy, s
   const canBluetooth = bluetoothAvailable()
   const connected = status.kind === 'ready' || status.kind === 'stale'
   const deviceInfo = [status.manufacturer, status.model, status.firmware].filter(Boolean).join(' · ')
-  return <Sheet title="저울 연결" close={close}>
+  return <Sheet title={mode === 'settings' ? '설정' : '저울 연결'} close={close}>
     {status.name && <p className="device-name">{status.name}</p>}
     {deviceInfo && <p className="muted">{deviceInfo}</p>}
     {status.batteryPercent !== undefined && <p className="muted">배터리 {status.batteryPercent}%</p>}
@@ -32,7 +33,7 @@ export function ConnectionSheet({ status, current, showGuide, hasRecipe, busy, s
         (current === 'mock' && status.kind === 'ready')} onClick={() => choose('mock')}>Mock 저울 연결</button>}
       {connected && <button className="text-button" disabled={busy} onClick={disconnect}>연결 해제</button>}
     </div>
-    {hasRecipe && <label className="toggle-row"><span>레시피 가이드</span>
+    {mode === 'settings' && hasRecipe && <label className="toggle-row"><span>레시피 가이드</span>
       <input type="checkbox" checked={showGuide} onChange={(event) => toggleGuide(event.currentTarget.checked)} />
     </label>}
   </Sheet>

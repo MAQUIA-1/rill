@@ -52,9 +52,9 @@ async function openBrew(page) {
 }
 
 async function connectMock(page) {
-  await page.getByRole('button', { name: '저울 연결 설정', exact: true }).click()
-  await page.getByRole('button', { name: 'Mock 저울 연결' }).click()
-  await page.getByRole('button', { name: '저울 연결 설정 · Mock 저울' }).waitFor()
+  await page.getByRole('button', { name: '설정', exact: true }).click()
+  await page.getByRole('dialog', { name: '설정', exact: true }).getByRole('button', { name: 'Mock 저울 연결' }).click()
+  await page.getByRole('button', { name: '추출 시작', exact: true }).waitFor()
 }
 
 async function library(page) {
@@ -82,10 +82,17 @@ test('mobile Mock brew, guide toggle, 53-second live window and manual completio
   assert.equal(await controls.getByRole('button', { name: '저울 연결', exact: true }).locator('.icon-bluetooth').count(), 1)
   assert.equal(await page.getByTestId('weight').textContent(), '—')
   await page.waitForFunction(() => document.querySelector('[data-actual]').getAttribute('d') === '')
+  await page.waitForFunction(() => {
+    const labels = [...document.querySelectorAll('[data-y] text')].map((label) => Number(label.textContent))
+    return labels.length > 1 && Math.max(...labels) <= 120
+  })
   await page.clock.install()
   assert.equal(await page.getByRole('button', { name: '추출 시작', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: '설정', exact: true }).locator('.icon-settings').count(), 1)
   await page.getByRole('button', { name: '저울 연결', exact: true }).click()
-  await page.getByRole('button', { name: 'Mock 저울 연결' }).click()
+  const chooser = page.getByRole('dialog', { name: '저울 연결', exact: true })
+  assert.equal(await chooser.getByRole('checkbox', { name: '레시피 가이드' }).count(), 0)
+  await chooser.getByRole('button', { name: 'Mock 저울 연결' }).click()
   await page.getByRole('button', { name: '저울 영점 조정' }).click()
   await page.getByRole('button', { name: '추출 시작' }).click()
   assert.equal(await page.getByRole('button', { name: '저울 영점 조정' }).count(), 0)
@@ -113,8 +120,10 @@ test('mobile Mock brew, guide toggle, 53-second live window and manual completio
     Number(group.ownerSVGElement.querySelector('[data-needle]').getAttribute('x1'))) < .001), true)
   if (process.env.RILL_SCREENSHOTS) await page.screenshot({ path: '/tmp/rill-overview.png', scale: 'css' })
   await page.getByRole('button', { name: '확대 보기' }).click()
-  await page.getByRole('button', { name: /저울 연결 설정/ }).click()
-  await page.getByRole('checkbox', { name: '레시피 가이드' }).uncheck()
+  await page.getByRole('button', { name: '설정', exact: true }).click()
+  const settings = page.getByRole('dialog', { name: '설정', exact: true })
+  await settings.getByRole('button', { name: '연결 해제' }).waitFor()
+  await settings.getByRole('checkbox', { name: '레시피 가이드' }).uncheck()
   await page.getByRole('button', { name: '닫기' }).click()
   await page.waitForFunction(() => document.querySelector('[data-guide]').getAttribute('d') === '')
   await page.clock.fastForward(114000)
@@ -127,8 +136,55 @@ test('mobile Mock brew, guide toggle, 53-second live window and manual completio
   await page.clock.fastForward(2000)
   assert.equal(await chart.locator('[data-clock]').textContent(), finishClock)
   assert.equal(await page.getByTestId('weight').textContent(), '239.7')
-  page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: '새 추출', exact: true }).click()
+  const scrubber = page.getByRole('slider', { name: '추출 시점' })
+  const bounds = await chart.boundingBox()
+  const duration = Number(await scrubber.getAttribute('aria-valuemax'))
+  const x = (seconds) => bounds.x + bounds.width * (8 + 315 * seconds / duration) / 360
+  const y = bounds.y + bounds.height / 2
+  await page.mouse.click(x(52.3), y)
+  await waitText(chart.locator('[data-clock]'), '00:52')
+  assert.ok(Number(await page.getByTestId('weight').textContent()) > 90)
+  assert.notEqual(await page.locator('.flow-value > span').first().textContent(), '—')
+  await page.mouse.move(x(52.3), y)
+  await page.mouse.down()
+  await page.mouse.move(x(30), y, { steps: 5 })
+  await page.mouse.up()
+  await waitText(chart.locator('[data-clock]'), '00:30')
+  assert.equal(await page.getByTestId('weight').textContent(), '—')
+  await scrubber.press('ArrowRight')
+  await waitText(chart.locator('[data-clock]'), '00:31')
+  const selectedSec = Number(await scrubber.getAttribute('aria-valuenow'))
+  await page.getByRole('button', { name: '확대 보기' }).click()
+  const needle = chart.locator('[data-needle]')
+  await page.waitForFunction(() => document.querySelector('[data-needle]').getAttribute('x1') === '165.5')
+  await waitText(chart.locator('[data-clock]'), '00:31')
+  const panCenterX = bounds.x + bounds.width * 165.5 / 360
+  await page.mouse.click(panCenterX + 15, y)
+  assert.equal(Number(await scrubber.getAttribute('aria-valuenow')), selectedSec)
+  await page.mouse.move(panCenterX, y)
+  await page.mouse.down()
+  await page.mouse.move(panCenterX - (52.3 - selectedSec) * bounds.width * 315 / (360 * 53), y, { steps: 8 })
+  await page.mouse.up()
+  await waitText(chart.locator('[data-clock]'), '00:52')
+  assert.equal(await needle.getAttribute('x1'), '165.5')
+  assert.ok(Number(await page.getByTestId('weight').textContent()) > 90)
+  await page.getByRole('button', { name: '전체 보기' }).click()
+  await page.waitForFunction(() => document.querySelector('[data-needle]').getAttribute('x1') !== '165.5')
+  await waitText(chart.locator('[data-clock]'), '00:52')
+  await scrubber.press('End')
+  await waitText(chart.locator('[data-clock]'), finishClock)
+  assert.match(await scrubber.getAttribute('aria-valuetext'), /종료 시점$/)
+  await scrubber.press('ArrowLeft')
+  await page.getByRole('button', { name: '종료 시점', exact: true }).click()
+  await waitText(chart.locator('[data-clock]'), finishClock)
+  assert.equal(await page.getByTestId('weight').textContent(), '239.7')
+  const newBrew = page.getByRole('button', { name: '새 추출', exact: true })
+  const confirmation = page.getByRole('dialog', { name: '새 추출', exact: true })
+  await newBrew.click()
+  await confirmation.getByRole('button', { name: '취소', exact: true }).click()
+  assert.equal(await page.getByTestId('weight').textContent(), '239.7')
+  await newBrew.click()
+  await confirmation.getByRole('button', { name: '새 추출', exact: true }).click()
   await page.getByRole('button', { name: '추출 시작' }).waitFor()
   assert.equal(await page.getByRole('button', { name: '추출 완료' }).count(), 0)
   await page.getByRole('button', { name: '저울 영점 조정' }).waitFor()
@@ -136,6 +192,64 @@ test('mobile Mock brew, guide toggle, 53-second live window and manual completio
   await page.getByRole('button', { name: '자유 추출' }).click()
   await page.getByRole('button', { name: '레시피 선택 · 자유 추출' }).waitFor()
   assert.deepEqual(errors, [])
+})
+
+test('brewing controls follow the viewport and the plot takes the remaining height', async (t) => {
+  const ctx = await context(t, { viewport: { width: 390, height: 720 } })
+  const page = await ctx.newPage()
+  await openBrew(page)
+
+  async function layout(height) {
+    await page.setViewportSize({ width: 390, height })
+    await page.waitForFunction(() => {
+      const chart = document.querySelector('.live-chart')
+      const bounds = chart.getBoundingClientRect()
+      const { width, height } = chart.viewBox.baseVal
+      return Math.abs(width * bounds.height / bounds.width - height) < 1
+    })
+    return page.evaluate(() => ({
+      plotHeight: Number(document.querySelector('[data-plot-clip]').getAttribute('height')),
+      controlsBottom: document.querySelector('.brew-actions').getBoundingClientRect().bottom,
+      documentHeight: document.documentElement.scrollHeight,
+    }))
+  }
+  const compact = await layout(720)
+  const tall = await layout(900)
+  assert.ok(tall.plotHeight > compact.plotHeight + 140)
+  assert.ok(Math.abs(compact.controlsBottom - 698) <= 1)
+  assert.ok(Math.abs(tall.controlsBottom - 878) <= 1)
+  assert.equal(tall.documentHeight, 900)
+
+  for (const [width, height] of [[480, 850], [700, 320], [800, 1280], [1280, 800]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForFunction(() => {
+      const svg = document.querySelector('.live-chart')
+      return Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) < 1
+    })
+    const wide = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+      const plot = document.querySelector('[data-plot-clip]')
+      const ticks = document.querySelector('[data-time-clip]')
+      return {
+        chartWidth: box('.live-chart').width,
+        stacked: box('.metrics').bottom <= box('.live-chart-area').top && box('.live-chart-area').bottom <= box('.brew-actions').top,
+        plotHeight: plot.height.baseVal.value,
+        trackAligned: plot.width.baseVal.value === ticks.width.baseVal.value,
+        scrollWidth: document.documentElement.scrollWidth,
+      }
+    })
+    if (width >= 600 && height >= 480) assert.ok(wide.chartWidth >= width - 64 && wide.chartWidth <= width - 40)
+    else assert.equal(wide.chartWidth, Math.min(520, width) - 40)
+    assert.equal(wide.stacked, true)
+    assert.ok(wide.plotHeight >= 90)
+    assert.equal(wide.trackAligned, true)
+    assert.equal(wide.scrollWidth, width)
+  }
+  const connect = page.getByRole('button', { name: '저울 연결', exact: true })
+  await connect.scrollIntoViewIfNeeded()
+  assert.ok((await connect.boundingBox()).height >= 44)
+  await connect.click()
+  await page.getByRole('dialog', { name: '저울 연결', exact: true }).waitFor()
 })
 
 test('library and editor validate, derive, reorder and persist at 320px and in landscape', async (t) => {
@@ -205,6 +319,25 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await page.getByRole('button', { name: '추출 완료' }).click()
   await page.setViewportSize({ width: 700, height: 320 })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 700)
+})
+
+test('recipe deletion uses an in-app confirmation and supports Escape', async (t) => {
+  const ctx = await context(t)
+  const page = await ctx.newPage()
+  await openBrew(page)
+  await library(page)
+  const menuButton = page.getByRole('button', { name: 'Daily brew 메뉴' })
+  await menuButton.click()
+  const menu = page.getByRole('dialog', { name: 'Daily brew', exact: true })
+  await menu.getByRole('button', { name: '삭제', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: '레시피 삭제', exact: true })
+  const cancel = confirmation.getByRole('button', { name: '취소', exact: true })
+  assert.equal(await cancel.evaluate((button) => document.activeElement === button), true)
+  await page.keyboard.press('Escape')
+  await menu.getByRole('button', { name: '삭제', exact: true }).click()
+  await confirmation.getByRole('button', { name: '삭제', exact: true }).click()
+  await page.getByRole('button', { name: '기본 레시피 추가' }).waitFor()
+  assert.equal(await menuButton.count(), 0)
 })
 
 test('shared Korean recipe preview, copy, JSON export/import and offline launch under the Pages base', async (t) => {
@@ -290,9 +423,13 @@ test('an installed update waits during brewing and applies after manual completi
   assert.equal(await page.getByText('rill 업데이트 가능').count(), 0)
   await page.getByRole('button', { name: '추출 완료' }).click()
   await page.getByText('rill 업데이트 가능').waitFor()
-  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: '적용', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: '업데이트 적용', exact: true })
+  await confirmation.getByRole('button', { name: '취소', exact: true }).click()
+  await page.getByRole('button', { name: '새 추출', exact: true }).waitFor()
+  await page.getByRole('button', { name: '적용', exact: true }).click()
   const reloaded = page.waitForEvent('load')
-  await page.getByRole('button', { name: '적용' }).click()
+  await confirmation.getByRole('button', { name: '적용', exact: true }).click()
   await reloaded
   await page.getByRole('button', { name: '저울 연결', exact: true }).waitFor()
 })

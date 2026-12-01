@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import fixture from './fixtures/timemore-synthetic.json'
-import { BrewEngine } from '../src/core/brew/engine'
+import { BrewEngine, type Point } from '../src/core/brew/engine'
 import { MockDriver, mockWeightAt } from '../src/core/scale/drivers/mock'
 import { channel, type ScaleDriver, type ScaleSample, type ScaleStatus } from '../src/core/scale/types'
 import { crc16, encodeFrame, FrameStream, measurement } from '../src/core/scale/protocols/timemore/codec'
 import { dailyRecipe, deriveGuide, guideTimelineEnd, recipeSchema } from '../src/core/recipe/recipe'
 import { FILE_LIMIT, parseRecipeJSON, readRecipeFragment, recipeLink, serializeRecipe } from '../src/core/recipe/share'
-import { plot, projectX, samplePath, viewport } from '../src/ui/graph/projection'
+import { liveWeightRange, overviewWeightRange, plot, projectX, samplePath, viewport } from '../src/ui/graph/projection'
 
 const bytes = (hex: string) => Uint8Array.from(hex.split(' '), (byte) => Number.parseInt(byte, 16))
 const view = (hex: string) => new DataView(bytes(hex).buffer)
@@ -123,6 +123,26 @@ describe('brew engine', () => {
     engine.dispose()
   })
 
+  it('reviews recorded flow and leaves missing or overloaded intervals blank', async () => {
+    vi.useFakeTimers()
+    const engine = new BrewEngine(() => 0)
+    const replay = driver()
+    await engine.useDriver(replay.adapter)
+    replay.add(0, 0)
+    engine.start()
+    replay.add(100, 1, false, 5)
+    replay.add(200, 2, false, 6)
+    replay.add(310, 500, true)
+    replay.add(400, 3)
+    replay.add(1300, 8, false, 2)
+    expect(engine.measurementAt(0)).toBeUndefined()
+    expect(engine.measurementAt(0.25)).toMatchObject({ elapsedSec: 0.2, sample: { weightG: 2 }, flowGps: 6 })
+    expect(engine.measurementAt(0.35)).toBeUndefined()
+    expect(engine.measurementAt(1.1)).toBeUndefined()
+    expect(engine.measurementAt(1.3)).toMatchObject({ sample: { weightG: 8 }, flowGps: 2 })
+    engine.dispose()
+  })
+
   it('runs and tares the 10 Hz Mock independently of browser rendering', async () => {
     vi.useFakeTimers()
     const clock = () => Date.now()
@@ -155,6 +175,34 @@ describe('recipe and viewport', () => {
     expect(viewport(52, guide.duration, 0)).toEqual({ leftSec: 25.5, span: 53 })
     expect(projectX(viewport(52, guide.duration, 0), 52)).toBe((plot.left + plot.right) / 2)
     expect(viewport(180, guide.duration, 1)).toEqual({ leftSec: 0, span: 180 })
+    expect(viewport(180, guide.duration, 0, 42)).toEqual({ leftSec: 15.5, span: 53 })
+    expect(viewport(180, guide.duration, 1, 42)).toEqual({ leftSec: 0, span: 180 })
+  })
+
+  it('scales the live view around nearby weights and preserves the full range in overview', () => {
+    const guide = deriveGuide({ stages: [
+      { type: 'step', waterG: 40, pourSec: 8, waitSec: 32 },
+      { type: 'step', waterG: 960, pourSec: 20, waitSec: 0 },
+    ] })
+    const points = [
+      { elapsedSec: 0, weightG: -6 },
+      { elapsedSec: 41, weightG: 48 },
+      { elapsedSec: 71, weightG: 219 },
+      { elapsedSec: 72, weightG: 9999, overload: true },
+    ].map(({ elapsedSec, weightG, overload = false }): Point => ({
+      elapsedSec, breakBefore: false, sample: { receivedAtMs: elapsedSec * 1000, weightG, overload },
+    }))
+    expect(liveWeightRange([], viewport(0, guide.duration, 0), guide)).toEqual({ min: 0, max: 120 })
+    const start = liveWeightRange(points.slice(0, 1), viewport(0, guide.duration, 0), guide)
+    expect(start.min).toBeLessThan(-6)
+    expect(start.max - start.min).toBeGreaterThanOrEqual(120)
+    const during = liveWeightRange(points.slice(0, 2), viewport(41, guide.duration, 0), guide)
+    expect(during.max).toBeLessThan(200)
+    const late = liveWeightRange(points, viewport(71, guide.duration, 0))
+    expect(late.min).toBeGreaterThan(120)
+    expect(late.max).toBeGreaterThan(219)
+    expect(overviewWeightRange({ min: -6, max: 219 }, guide)).toEqual({ min: -80, max: 1080 })
+    expect(liveWeightRange(points.slice(2), viewport(71, guide.duration, 0), undefined, { min: 160, max: 280 })).toEqual({ min: 160, max: 280 })
   })
 
   it('converts v1 and v2 special stages without changing the guide timing', () => {

@@ -4,7 +4,7 @@ import { FlowWindow, STALE_MS } from './flow'
 
 export type BrewStage = 'idle' | 'ready' | 'brewing' | 'finished'
 export type Reading = { sample: ScaleSample; flowGps?: number }
-export type Point = { elapsedSec: number; breakBefore: boolean; sample: ScaleSample }
+export type Point = { elapsedSec: number; breakBefore: boolean; sample: ScaleSample; flowGps?: number }
 type Snapshot = {
   stage: BrewStage
   scale: ScaleStatus
@@ -48,6 +48,18 @@ export class BrewEngine {
   get currentDriver() { return this.driver }
   elapsed(atMs = this.now()) {
     return this.startMs === undefined ? 0 : Math.max(0, ((this.finishMs ?? atMs) - this.startMs) / 1000)
+  }
+
+  measurementAt(sec: number): Point | undefined {
+    let low = 0
+    let high = this.points.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (this.points[mid].elapsedSec <= sec) low = mid + 1
+      else high = mid
+    }
+    const point = this.points[low - 1]
+    if (point && !point.sample.overload && (sec - point.elapsedSec) * 1000 < STALE_MS) return point
   }
 
   async useDriver(driver: ScaleDriver) {
@@ -174,7 +186,7 @@ export class BrewEngine {
     const stage = this.state.stage === 'idle' ? 'ready' : this.state.stage
     const flowGps = sample.overload ? undefined : this.flow.add(sample)
     if (stage === 'brewing' && this.startMs !== undefined && sample.receivedAtMs >= this.startMs) {
-      const point = Object.freeze({ elapsedSec: this.elapsed(sample.receivedAtMs), breakBefore: this.breakNext || gap || suspectedZeroShift, sample })
+      const point = Object.freeze({ elapsedSec: this.elapsed(sample.receivedAtMs), breakBefore: this.breakNext || gap || suspectedZeroShift, sample, flowGps })
       this.points.push(point)
       if (!sample.overload) {
         this.lastPoint = point

@@ -1,12 +1,17 @@
-import { memo, useEffect, useId, useRef } from 'react'
+import { memo, useEffect, useId, useRef, type PointerEvent } from 'react'
 import type { BrewEngine, Point } from '../../core/brew/engine'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
 import { animateVisible } from '../motion/animation'
-import { formatTime, plot, projectX, samplePath, viewport } from './projection'
+import { formatTime, LIVE_SECONDS, liveWeightRange, overviewWeightRange, plot, projectX, samplePath, viewport, weightTickStep, type View } from './projection'
 
-type Props = { engine: BrewEngine; guide?: Guide; showGuide: boolean; overview: boolean }
+type Review = { sec?: number; point?: Point; duration: number; seek: (sec: number) => void }
+type Props = { engine: BrewEngine; guide?: Guide; showGuide: boolean; overview: boolean; review?: Review }
 const ns = 'http://www.w3.org/2000/svg'
 const center = (plot.left + plot.right) / 2
+const chartWidth = 360
+const labelGutter = chartWidth - plot.right
+const referenceHeight = 405
+const needleBottom = 351
 
 function set(node: SVGElement, props: Record<string, string | number>) {
   for (const [key, value] of Object.entries(props)) {
@@ -32,18 +37,24 @@ function reconcile(parent: SVGGElement, marks: Mark[]) {
   while (parent.children.length > marks.length) parent.lastElementChild?.remove()
 }
 
-export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, overview }: Props) {
+export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, overview, review }: Props) {
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
-  const options = useRef({ guide, showGuide, overview })
+  const options = useRef({ guide, showGuide, overview, review })
+  const chartBox = useRef({ width: chartWidth, right: plot.right, bottom: plot.bottom })
+  const renderedView = useRef<View | undefined>(undefined)
+  const pan = useRef<{ pointerId: number; clientX: number; sec: number; secondsPerPixel: number } | undefined>(undefined)
   const wake = useRef<() => void>(() => {})
   useEffect(() => {
-    options.current = { guide, showGuide, overview }
+    options.current = { guide, showGuide, overview, review }
     wake.current()
-  }, [guide, showGuide, overview])
+  }, [guide, showGuide, overview, review])
 
   useEffect(() => {
     const node = svg.current!
+    const plotClip = node.querySelector<SVGRectElement>('[data-plot-clip]')!
+    const timeClip = node.querySelector<SVGRectElement>('[data-time-clip]')!
+    const timelineLayout = node.querySelector<SVGGElement>('[data-time-layout]')!
     const horizontal = node.querySelector<SVGGElement>('[data-y]')!
     const vertical = node.querySelector<SVGGElement>('[data-x]')!
     const markers = node.querySelector<SVGGElement>('[data-labels]')!
@@ -56,23 +67,19 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
     const needle = node.querySelector<SVGLineElement>('[data-needle]')!
     const clock = node.querySelector<SVGTextElement>('[data-clock]')!
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    let previousGuide = options.current.guide
     let zoom = Number(options.current.overview)
     let from = zoom
     let goal = zoom
     let changed = 0
-    const highFor = (model?: Guide) => model ? Math.max(40, Math.ceil(model.totalG * 1.07 / 20) * 20) : 100
-    let high = highFor(previousGuide)
-    let low = 0
-    let targetHigh = high
-    let targetLow = low
+    let live: ReturnType<typeof liveWeightRange> | undefined
+    let range: typeof live
     let last = 0
-    let previousStage = engine.snapshot().stage
     let previousTail: Point | undefined
     let displayedWeight: number | undefined
     let wasLive = false
     const animation = animateVisible(node, (now) => {
-      const { guide: model, showGuide, overview } = options.current
+      const { width, right, bottom: plotBottom } = chartBox.current
+      const { guide: model, showGuide, overview, review } = options.current
       const guide = showGuide ? model : undefined
       const state = engine.snapshot()
       const elapsed = engine.elapsed(now)
@@ -80,61 +87,64 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       const tail = engine.lastMeasuredPoint
       const dt = Math.min(48, now - (last || now))
       last = now
-      if (model !== previousGuide || (previousStage === 'finished' && state.stage !== 'finished')) {
-        previousGuide = model
-        targetHigh = highFor(model)
-        targetLow = 0
-      }
-      previousStage = state.stage
-      if (limits.max > targetHigh) targetHigh = Math.ceil(limits.max * 1.12 / 20) * 20
-      if (limits.min < targetLow) targetLow = Math.floor(limits.min * 1.12 / 20) * 20
       const next = Number(overview)
       if (next !== goal) { from = zoom; goal = next; changed = now }
       const progress = motion.matches ? 1 : Math.min(1, (now - changed) / 300)
       zoom = from + (goal - from) * (1 - (1 - progress) ** 3)
+      const timelineEnd = guide ? guideTimelineEnd(guide) : model?.duration ?? 0
+      const cursorSec = review?.sec ?? elapsed
+      const view = viewport(elapsed, timelineEnd, zoom, cursorSec)
+      renderedView.current = view
+      if (zoom < 1) live = liveWeightRange(engine.samples, viewport(elapsed, timelineEnd, 0, cursorSec), guide, live)
+      const full = zoom > 0 ? overviewWeightRange(limits, guide) : undefined
+      const blend = (key: 'min' | 'max') => (live?.[key] ?? 0) * (1 - zoom) + (full?.[key] ?? 0) * zoom
+      const targetLow = blend('min')
+      const targetHigh = blend('max')
+      const rangeEase = motion.matches ? 1 : 1 - Math.exp(-dt / 180)
+      const approach = (from: number, to: number) => Math.abs(from - to) < 0.05 ? to : from + (to - from) * rangeEase
+      const low = approach(range?.min ?? targetLow, targetLow)
+      const high = approach(range?.max ?? targetHigh, targetHigh)
+      range = { min: low, max: high }
+      // Keep the live cursor visible while the vertical scale catches up.
+      const measured = tail?.sample.weightG
+      const tailVisible = tail && tail.elapsedSec >= view.leftSec && tail.elapsedSec <= view.leftSec + view.span
+      const visibleLow = tailVisible && measured !== undefined ? Math.min(low, measured) : low
+      const visibleHigh = tailVisible && measured !== undefined ? Math.max(high, measured) : high
       const ease = motion.matches ? 1 : 1 - Math.exp(-dt / 60)
-      high = Math.abs(high - targetHigh) < 0.05 ? targetHigh : high + (targetHigh - high) * ease
-      low = Math.abs(low - targetLow) < 0.05 ? targetLow : low + (targetLow - low) * ease
-      // Keep the last measured endpoint in range while the axis eases outwards.
-      if (tail) {
-        high = Math.max(high, tail.sample.weightG)
-        low = Math.min(low, tail.sample.weightG)
-      }
-      const view = viewport(elapsed, guide ? guideTimelineEnd(guide) : model?.duration ?? 0, zoom)
-      const x = (sec: number) => projectX(view, sec)
-      const y = (g: number) => plot.bottom - (g - low) / (high - low) * (plot.bottom - plot.top)
-      const cursor = zoom === 0 ? center : x(elapsed)
-      const tickStep = high <= 60 ? 20 : high <= 120 && low === 0 ? 30 : Math.max(20, Math.round((targetHigh - targetLow) / 70) * 20)
+      const x = (sec: number) => projectX(view, sec, { left: plot.left, right })
+      const y = (g: number) => plotBottom - (g - visibleLow) / (visibleHigh - visibleLow) * (plotBottom - plot.top)
+      const cursor = zoom === 0 ? (plot.left + right) / 2 : x(cursorSec)
+      const tickStep = weightTickStep(visibleHigh - visibleLow)
       const weights: number[] = []
-      for (let g = Math.ceil(low / tickStep) * tickStep; g <= high; g += tickStep) weights.push(g)
+      for (let g = Math.ceil(visibleLow / tickStep) * tickStep; g <= visibleHigh; g += tickStep) weights.push(g)
       reconcile(horizontal, weights.flatMap((g): Mark[] => [
-        { tag: 'line', props: { x1: plot.left, x2: plot.right, y1: y(g), y2: y(g), class: 'grid-line' } },
-        { tag: 'text', props: { x: 354, y: y(g) + 3.5, 'text-anchor': 'end' }, label: String(g) },
+        { tag: 'line', props: { x1: plot.left, x2: right, y1: y(g), y2: y(g), class: 'grid-line' } },
+        { tag: 'text', props: { x: width - 6, y: y(g) + 3.5, 'text-anchor': 'end' }, label: String(g) },
       ]))
       const tStep = [5, 10, 15, 20, 30, 40, 60, 120, 300, 600, 1200, 3600].find((step) => view.span / step <= 6) ?? Math.ceil(view.span / 18000) * 3600
       const times: number[] = []
       for (let sec = Math.max(0, Math.ceil(view.leftSec / tStep) * tStep); sec <= view.leftSec + view.span; sec += tStep) times.push(sec)
       reconcile(ticks, times.map((time) => {
         const px = x(time)
-        const anchor = px < plot.left + 15 ? 'start' : px > plot.right - 15 ? 'end' : 'middle'
+        const anchor = px < plot.left + 15 ? 'start' : px > right - 15 ? 'end' : 'middle'
         return { tag: 'text', props: { x: px, y: 394, 'text-anchor': anchor }, label: formatTime(time, false) }
       }))
       reconcile(vertical, times.map((time) => ({
-        tag: 'line', props: { x1: x(time), x2: x(time), y1: plot.top, y2: plot.bottom, class: 'grid-line vertical' },
+        tag: 'line', props: { x1: x(time), x2: x(time), y1: plot.top, y2: plotBottom, class: 'grid-line vertical' },
       })))
       set(hint, { d: (guide?.points ?? []).map(({ sec, weightG }, i) => `${i ? 'L' : 'M'}${x(sec).toFixed(1)} ${y(weightG).toFixed(1)}`).join('') })
       let lastLabel = -Infinity
       reconcile(markers, (guide?.pours ?? []).flatMap(({ sec, weightG }): Mark[] => {
         const px = x(sec)
-        if (px < plot.left + 2 || px > plot.right - 37 || px - lastLabel < 43 || weights.some((g) => Math.abs(g - weightG) < 0.001)) return []
+        if (px < plot.left + 2 || px > right - 37 || px - lastLabel < 43 || weightG < visibleLow || weightG > visibleHigh || weights.some((g) => Math.abs(g - weightG) < 0.001)) return []
         lastLabel = px
         return [{ tag: 'text', props: { x: px + 4, y: Math.max(plot.top + 10, y(weightG) - 9) }, label: `${formatNumber(weightG)} g` }]
       }))
       reconcile(timeline, (guide?.phases ?? []).flatMap((phase): Mark[] => {
         const start = Math.max(plot.left, x(phase.start))
-        const end = Math.min(plot.right, x(phase.end) - 2.5)
+        const end = Math.min(right, x(phase.end) - 2.5)
         if (end <= start) return []
-        const active = elapsed >= phase.start && elapsed < phase.end
+        const active = cursorSec >= phase.start && cursorSec < phase.end
         const result: Mark[] = [{ tag: 'rect', props: {
           x: start, y: 344, width: end - start, height: 5, rx: 2.5,
           class: `phase ${phase.flowGps > 0 ? 'phase-pour' : ''} ${active ? 'phase-active' : ''}`,
@@ -149,22 +159,24 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       }))
       reconcile(reminderMarks, (guide?.reminders ?? []).flatMap(({ sec }): Mark[] => {
         const px = x(sec)
-        return px < plot.left || px > plot.right ? [] : [{
+        return px < plot.left || px > right ? [] : [{
           tag: 'line', props: { x1: px, x2: px, y1: 342, y2: 352, class: 'reminder-mark' },
         }]
       }))
-      set(line, { d: samplePath(engine.samples, view, elapsed, y) })
+      set(line, { d: samplePath(engine.samples, view, elapsed, y, x) })
       const current = state.stage === 'brewing' && state.scale.kind === 'ready' && !state.overloaded
-      const stale = state.stage === 'brewing' ? !current : !!state.endedWith
-      if (tail) {
-        const measured = tail.sample.weightG
+      const reviewing = review?.sec !== undefined
+      const marker = reviewing ? review.point : tail
+      const stale = !reviewing && (state.stage === 'brewing' ? !current : !!state.endedWith)
+      if (marker) {
+        const measured = marker.sample.weightG
         const previous = displayedWeight ?? measured
-        const discontinuity = tail !== previousTail && tail.breakBefore
+        const discontinuity = marker !== previousTail && marker.breakBefore
         const snap = !current || !wasLive || motion.matches || discontinuity || Math.abs(previous - measured) < 0.01
         displayedWeight = snap ? measured : previous + (measured - previous) * ease
-        const endpointX = current ? cursor : x(tail.elapsedSec)
-        if (endpointX >= plot.left && endpointX <= plot.right) {
-          const endpointWeight = Math.max(low, Math.min(high, displayedWeight))
+        const endpointX = current || reviewing ? cursor : x(marker.elapsedSec)
+        if (endpointX >= plot.left && endpointX <= right) {
+          const endpointWeight = Math.max(visibleLow, Math.min(visibleHigh, displayedWeight))
           set(endpoint, {
             transform: `translate(${endpointX} ${y(endpointWeight)})`,
             visibility: 'visible',
@@ -178,34 +190,126 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       previousTail = tail
       wasLive = current
       set(needle, { x1: cursor, x2: cursor })
-      set(clock, { x: Math.max(49, Math.min(313, cursor)) })
-      const time = formatTime(elapsed)
+      set(clock, { x: Math.max(49, Math.min(width - 47, cursor)) })
+      const time = formatTime(cursorSec)
       if (clock.textContent !== time) clock.textContent = time
       return state.stage === 'brewing' || zoom !== goal || targetHigh !== high || targetLow !== low
     })
+    const resize = new ResizeObserver(([{ contentRect }]) => {
+      const { width, height } = contentRect
+      if (!width || !height) return
+      // Give wide screens more plot width without magnifying text or shrinking the plot vertically.
+      const viewWidth = Math.max(chartWidth, width)
+      const viewHeight = viewWidth * height / width
+      const extra = viewHeight - referenceHeight
+      const bottom = plot.bottom + extra
+      const right = viewWidth - labelGutter
+      chartBox.current = { width: viewWidth, right, bottom }
+      set(node, { viewBox: `0 0 ${viewWidth} ${viewHeight}` })
+      set(plotClip, { width: right - plot.left, height: bottom - plot.top })
+      set(timeClip, { width: right - plot.left })
+      set(timelineLayout, { transform: `translate(0 ${extra})` })
+      set(needle, { y2: needleBottom + extra })
+      animation.invalidate()
+    })
+    resize.observe(node)
     wake.current = animation.invalidate
     const unsubscribe = engine.subscribe(animation.invalidate)
-    return () => { unsubscribe(); animation.dispose(); wake.current = () => {} }
+    return () => { resize.disconnect(); unsubscribe(); animation.dispose(); wake.current = () => {} }
   }, [engine])
 
-  return <svg ref={svg} className="live-chart" viewBox="0 0 360 405" role="img" aria-label="경과 시간별 누적 물량과 예정 타임라인">
-    <defs>
-      <clipPath id={`${id}-plot`}><rect x="8" y="47" width="315" height="282" /></clipPath>
-      <clipPath id={`${id}-time`}><rect x="8" y="339" width="315" height="62" /></clipPath>
-    </defs>
-    <g data-y="" />
-    <g clipPath={`url(#${id}-plot)`}>
-      <g data-x="" />
-      <path data-guide="" className="guide-line" />
-      <g data-labels="" />
-      <path data-actual="" className="actual-line" />
-    </g>
-    <g clipPath={`url(#${id}-time)`} textAnchor="middle"><g data-timeline="" /><g data-reminders="" /><g data-ticks="" /></g>
-    <line data-needle="" x1={center} x2={center} y1="42" y2="351" className="playhead" />
-    <text data-clock="" className="chart-clock" x={center} y="27" textAnchor="middle">00:00</text>
-    <g data-endpoint="" visibility="hidden" className="actual-endpoint">
-      <circle data-pulse="" r="5" className="actual-pulse" />
-      <circle data-point="" r="4.5" className="actual-point" />
-    </g>
-  </svg>
+  function seekPointer(event: PointerEvent<HTMLDivElement>) {
+    if (!review) return
+    const drag = pan.current
+    if (drag?.pointerId === event.pointerId) {
+      const delta = event.clientX - drag.clientX
+      if (Math.abs(delta) >= 2 || review.sec !== undefined) review.seek(drag.sec - delta * drag.secondsPerPixel)
+      return
+    }
+
+    const node = svg.current
+    const view = renderedView.current
+    if (!overview || !node || !view) return
+    const bounds = node.getBoundingClientRect()
+    const { width, right } = chartBox.current
+    const x = width * (event.clientX - bounds.left) / bounds.width
+    const fraction = (x - plot.left) / (right - plot.left)
+    review.seek(view.leftSec + fraction * view.span)
+  }
+
+  return <div className="live-chart-area">
+    <svg ref={svg} className="live-chart" viewBox={`0 0 ${chartWidth} ${referenceHeight}`} role="img" aria-label="경과 시간별 누적 물량과 예정 타임라인">
+      <defs>
+        <clipPath id={`${id}-plot`}><rect data-plot-clip="" x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} /></clipPath>
+        <clipPath id={`${id}-time`}><rect data-time-clip="" x={plot.left} y="339" width={plot.right - plot.left} height="62" /></clipPath>
+      </defs>
+      <g data-y="" />
+      <g clipPath={`url(#${id}-plot)`}>
+        <g data-x="" />
+        <path data-guide="" className="guide-line" />
+        <g data-labels="" />
+        <path data-actual="" className="actual-line" />
+      </g>
+      <g data-time-layout="">
+        <g clipPath={`url(#${id}-time)`} textAnchor="middle"><g data-timeline="" /><g data-reminders="" /><g data-ticks="" /></g>
+      </g>
+      <line data-needle="" x1={center} x2={center} y1="42" y2={needleBottom} className="playhead" />
+      <text data-clock="" className="chart-clock" x={center} y="27" textAnchor="middle">00:00</text>
+      <g data-endpoint="" visibility="hidden" className="actual-endpoint">
+        <circle data-pulse="" r="5" className="actual-pulse" />
+        <circle data-point="" r="4.5" className="actual-point" />
+      </g>
+    </svg>
+    {review && <div className="chart-scrubber" data-mode={overview ? 'seek' : 'pan'} role="slider" tabIndex={0} aria-label="추출 시점"
+      aria-valuemin={0} aria-valuemax={review.duration} aria-valuenow={review.sec ?? review.duration}
+      aria-valuetext={review.sec === undefined ? `${formatTime(review.duration)} · 종료 시점`
+        : [
+          formatTime(review.sec),
+          review.point ? `${review.point.sample.weightG.toFixed(1)} g` : '측정값 없음',
+          review.point?.flowGps === undefined ? undefined : `${review.point.flowGps.toFixed(1)} g/s`,
+        ].filter(Boolean).join(' · ')}
+      onPointerDown={(event) => {
+        if (!event.isPrimary || event.button !== 0) return
+        event.currentTarget.focus({ preventScroll: true })
+        event.currentTarget.setPointerCapture(event.pointerId)
+        if (overview) seekPointer(event)
+        else {
+          const pixelWidth = svg.current?.getBoundingClientRect().width
+          if (!pixelWidth) return
+          const { width, right } = chartBox.current
+          pan.current = {
+            pointerId: event.pointerId,
+            clientX: event.clientX,
+            sec: review.sec ?? review.duration,
+            secondsPerPixel: LIVE_SECONDS * width / (pixelWidth * (right - plot.left)),
+          }
+        }
+      }}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) seekPointer(event)
+      }}
+      onPointerUp={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) seekPointer(event)
+      }}
+      onLostPointerCapture={(event) => {
+        if (pan.current?.pointerId === event.pointerId) pan.current = undefined
+      }}
+      onKeyDown={(event) => {
+        const time = review.sec ?? review.duration
+        const next = {
+          ArrowLeft: time - 1,
+          ArrowDown: time - 1,
+          ArrowRight: time + 1,
+          ArrowUp: time + 1,
+          PageDown: time - 10,
+          PageUp: time + 10,
+          Home: 0,
+          End: review.duration,
+          Escape: review.duration,
+        }[event.key]
+        if (next === undefined) return
+        event.preventDefault()
+        review.seek(next)
+      }} />}
+  </div>
 })

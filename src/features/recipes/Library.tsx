@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { RecipeRow } from '../../storage/recipes'
 import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/recipe'
 import { FILE_LIMIT, parseRecipeJSON } from '../../core/recipe/share'
+import { ConfirmActions } from '../../ui/components/ConfirmActions'
 import { Icon } from '../../ui/components/Icon'
 import { Sheet } from '../../ui/components/Sheet'
 import { ProfilePreview } from '../../ui/graph/ProfilePreview'
@@ -20,15 +21,26 @@ export function Library({ rows, select, edit, create, restore, remove, duplicate
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [menu, setMenu] = useState<RecipeRow>()
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState(false)
 
   async function run(action: () => Promise<string | void>) {
     setPending(true)
     setNotice('')
-    try { setNotice(await action() ?? ''); setMenu(undefined) }
+    try {
+      setNotice(await action() ?? '')
+      setConfirmingDelete(false)
+      setMenu(undefined)
+    }
     catch (error) { setNotice(error instanceof Error ? error.message : '레시피를 처리할 수 없습니다.') }
     finally { setPending(false) }
+  }
+
+  function cancelDelete() {
+    if (pending) return
+    setNotice('')
+    setConfirmingDelete(false)
   }
 
   return <section aria-label="레시피 라이브러리">
@@ -62,16 +74,21 @@ export function Library({ rows, select, edit, create, restore, remove, duplicate
     </div>
     <p className="muted library-hint">브라우저 데이터를 지우면 레시피가 삭제될 수 있습니다. JSON으로 백업할 수 있습니다.</p>
     {!menu && notice && <p className="notice" role="status">{notice}</p>}
-    {menu && <Sheet title={menu.recipe.name} close={() => { if (!pending) setMenu(undefined) }}>
-      <div className="menu-stack">
-        <button disabled={pending} onClick={() => edit(menu)}>편집</button>
-        <button disabled={pending} onClick={() => void run(() => duplicate(menu))}>복제</button>
-        <button disabled={pending} onClick={() => void run(() => shareRecipe(menu.recipe))}>공유</button>
-        <button disabled={pending} onClick={() => { downloadRecipe(menu.recipe); setMenu(undefined) }}>JSON 내보내기</button>
-        <button disabled={pending} onClick={() => {
-          if (window.confirm(`‘${menu.recipe.name}’ 레시피를 삭제할까요?`)) void run(() => remove(menu))
-        }}>삭제</button>
-      </div>
+    {menu && <Sheet title={confirmingDelete ? '레시피 삭제' : menu.recipe.name}
+      description={confirmingDelete ? `‘${menu.recipe.name}’ 레시피를 이 기기에서 삭제합니다.` : undefined}
+      close={() => {
+        if (confirmingDelete) cancelDelete()
+        else if (!pending) setMenu(undefined)
+      }}>
+      {confirmingDelete
+        ? <ConfirmActions label="삭제" pending={pending} cancel={cancelDelete} confirm={() => void run(() => remove(menu))} />
+        : <div className="menu-stack">
+          <button disabled={pending} onClick={() => edit(menu)}>편집</button>
+          <button disabled={pending} onClick={() => void run(() => duplicate(menu))}>복제</button>
+          <button disabled={pending} onClick={() => void run(() => shareRecipe(menu.recipe))}>공유</button>
+          <button disabled={pending} onClick={() => { downloadRecipe(menu.recipe); setMenu(undefined) }}>JSON 내보내기</button>
+          <button disabled={pending} onClick={() => { setNotice(''); setConfirmingDelete(true) }}>삭제</button>
+        </div>}
       {notice && <p className="notice" role="alert">{notice}</p>}
     </Sheet>}
   </section>

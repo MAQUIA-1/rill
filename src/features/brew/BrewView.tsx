@@ -1,10 +1,12 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import type { BrewEngine } from '../../core/brew/engine'
 import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/recipe'
+import { ConfirmActions } from '../../ui/components/ConfirmActions'
+import { Sheet } from '../../ui/components/Sheet'
 import { Icon } from '../../ui/components/Icon'
 import { LiveChart } from '../../ui/graph/LiveChart'
 import { FlowGauge } from '../../ui/graph/FlowGauge'
-import { ConnectionSheet } from '../settings/ConnectionSheet'
+import { BrewSettingsSheet } from '../settings/BrewSettingsSheet'
 import { BrewReminder } from './BrewReminder'
 
 export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, connect, disconnect, supportsDot }: {
@@ -19,7 +21,8 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
 }) {
   const state = useSyncExternalStore(engine.subscribe, engine.snapshot)
   const [view, setView] = useState<boolean>()
-  const [connection, setConnection] = useState(false)
+  const [reviewSec, setReviewSec] = useState<number>()
+  const [sheet, setSheet] = useState<'settings' | 'connect' | 'reset'>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const ready = state.stage === 'ready'
@@ -31,9 +34,13 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
   const meta = useMemo(() => recipe ? describeRecipe(recipe) : undefined, [recipe])
   const reminders = brewing && showGuide ? guide?.reminders : undefined
   const driver = engine.currentDriver
-  const stale = !!state.reading && (finished ? !!state.endedWith : state.scale.kind !== 'ready')
-  const reading = state.reading
-  const flow = state.overloaded ? undefined : reading?.flowGps
+  const duration = finished ? engine.elapsed() : 0
+  const canReview = finished && duration > 0 && !!engine.lastMeasuredPoint
+  const reviewing = canReview && reviewSec !== undefined
+  const reviewPoint = reviewing ? engine.measurementAt(reviewSec) : undefined
+  const reading = reviewing ? reviewPoint : state.reading
+  const stale = !reviewing && !!reading && (finished ? !!state.endedWith : state.scale.kind !== 'ready')
+  const flow = !reviewing && state.overloaded ? undefined : reading?.flowGps
   const linkStatus = state.scale.message || {
     ready: '',
     unsupported: '',
@@ -46,7 +53,6 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
     : state.endedWith === 'stale' ? '완료 시 측정 중단 · 마지막 측정값' : ''
   const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? '저울 과부하' : ''))
     || (state.zeroShift ? '영점 또는 무게 급변 감지' : state.negative ? '음수 무게 감지' : '')
-  const connectionLabel = state.scale.kind === 'ready' ? `저울 연결 설정 · ${state.scale.name ?? '연결됨'}` : '저울 연결 설정'
 
   const connecting = state.scale.kind === 'connecting' || (state.stage === 'idle' && busy)
   const awaitingSample = state.stage === 'idle' && state.scale.kind === 'ready'
@@ -61,12 +67,24 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
     setError('')
     try {
       await action()
-      if (closeWhenReady && engine.snapshot().scale.kind === 'ready') setConnection(false)
+      if (closeWhenReady && engine.snapshot().scale.kind === 'ready') setSheet(undefined)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '저울 조작에 실패했습니다.')
     } finally {
       setBusy(false)
     }
+  }
+
+  function seek(sec: number) {
+    const rounded = Math.max(0, Math.round(sec * 10) / 10)
+    setReviewSec(sec < duration && rounded < duration ? rounded : undefined)
+  }
+
+  function prepareNewBrew() {
+    engine.reset()
+    setReviewSec(undefined)
+    setView(undefined)
+    setSheet(undefined)
   }
 
   function primary() {
@@ -75,13 +93,12 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
       engine.finish()
       setView(undefined)
     } else if (finished) {
-      if (engine.samples.length && !window.confirm('완료한 추출을 지우고 새로 준비할까요?')) return
-      engine.reset()
-      setView(undefined)
+      if (engine.samples.length) setSheet('reset')
+      else prepareNewBrew()
     } else if (ready) {
       if (engine.start(selected)) setView(undefined)
     } else {
-      setConnection(true)
+      setSheet('connect')
     }
   }
 
@@ -90,9 +107,9 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
       <button type="button" className="recipe-picker" aria-label={`레시피 선택 · ${recipe?.name ?? '자유 추출'}`} disabled={brewing || finished} onClick={openLibrary}>
         <span>{recipe?.name ?? '자유 추출'}</span><Icon name="chevron" />
       </button>
-      <button type="button" className="icon-button" aria-label={connectionLabel} title={connectionLabel} onClick={() => setConnection(true)}>
-        <Icon name="bluetooth" />
-        {state.scale.kind === 'ready' && <span className="connection-dot" />}
+      <button type="button" className="icon-button" aria-label="설정" title="설정"
+        aria-haspopup="dialog" onClick={() => setSheet('settings')}>
+        <Icon name="settings" />
       </button>
     </header>
     <div className="metrics">
@@ -104,13 +121,18 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
         <div className="flow-reading">
           <span className="label">유량</span><div className="flow-value"><span>{flow === undefined ? '—' : flow.toFixed(1)}</span><span className="unit">g/s</span></div>
         </div>
-        <FlowGauge engine={engine} guide={showGuide ? guide : undefined} />
+        <FlowGauge engine={engine} guide={showGuide ? guide : undefined} review={reviewing ? reviewPoint ?? null : undefined} />
       </div>
     </div>
     {status && <p className="brew-status" role="status">{status}</p>}
-    <LiveChart engine={engine} guide={guide} showGuide={showGuide} overview={overview} />
+    <LiveChart engine={engine} guide={guide} showGuide={showGuide} overview={overview}
+      review={canReview ? { sec: reviewSec, point: reviewPoint, duration, seek } : undefined} />
     {reminders?.length ? <BrewReminder engine={engine} reminders={reminders} meta={meta} />
-      : <div className="brew-meta">{meta}</div>}
+      : canReview
+        ? <div className="brew-meta review-meta">{reviewing
+          ? <button className="text-button" type="button" onClick={() => setReviewSec(undefined)}>종료 시점</button>
+          : <span>그래프를 밀어 시점 보기</span>}</div>
+        : <div className="brew-meta">{meta}</div>}
     <div className="brew-actions">
       {ready && driver?.capabilities.tare &&
         <button className="icon-button brew-tare" type="button" aria-label="저울 영점 조정" title="저울 영점 조정"
@@ -127,8 +149,11 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
         <Icon name={overview ? 'live' : 'overview'} />
       </button>}
     </div>
-    {connection && <ConnectionSheet status={error ? { ...state.scale, message: error } : state.scale} current={driver?.id} busy={busy} showGuide={showGuide}
-      hasRecipe={!!recipe} supportsDot={supportsDot} brewing={brewing} close={() => setConnection(false)} toggleGuide={setGuide}
+    {sheet === 'reset' && <Sheet title="새 추출" description="완료한 추출을 지우고 준비 화면으로 돌아갑니다." close={() => setSheet(undefined)}>
+      <ConfirmActions label="새 추출" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />
+    </Sheet>}
+    {sheet && sheet !== 'reset' && <BrewSettingsSheet mode={sheet} status={error ? { ...state.scale, message: error } : state.scale} current={driver?.id} busy={busy} showGuide={showGuide}
+      hasRecipe={!!recipe} supportsDot={supportsDot} brewing={brewing} close={() => setSheet(undefined)} toggleGuide={setGuide}
       choose={(kind) => void connectionAction(() => connect(kind), true)}
       disconnect={() => void connectionAction(disconnect, false)} />}
   </section>
