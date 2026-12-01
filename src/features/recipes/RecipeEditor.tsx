@@ -1,6 +1,8 @@
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { defaultStageName, deriveGuide, emptyRecipe, formatNumber, MIN_QUANTITY, RECIPE_MAX_SECONDS, RECIPE_NOTES_LIMIT, recipeSchema, REMINDER_LIMIT, REMINDER_TEXT_LIMIT, STAGE_NAME_LIMIT, STEP_LIMIT, stepIssue, type Recipe, type RecipeStage } from '../../core/recipe/recipe'
 import { Icon } from '../../ui/components/Icon'
+import { Button, IconButton } from '../../ui/components/Button'
+import { ScreenHeader } from '../../ui/components/ScreenHeader'
 import { Sheet } from '../../ui/components/Sheet'
 import { ProfilePreview } from '../../ui/graph/ProfilePreview'
 import { useStageReorder } from './useStageReorder'
@@ -167,11 +169,9 @@ export function RecipeEditor({ source, save, close }: {
   }
 
   return <section className="recipe-editor" aria-label="레시피 편집">
-    <header className="screen-header">
-      <div className="header-title"><button className="icon-button" aria-label="레시피 목록으로 돌아가기" onClick={close} disabled={saving}><Icon name="back" /></button>
-        <h1>{source ? '레시피 편집' : '새 레시피'}</h1></div>
-      <button type="submit" form={formId} className="text-button editor-save" disabled={saving}>저장</button>
-    </header>
+    <ScreenHeader title={source ? '레시피 편집' : '새 레시피'} backLabel="레시피 목록으로 돌아가기" back={close} disabled={saving}>
+      <Button variant="primary" type="submit" form={formId} disabled={saving}>저장</Button>
+    </ScreenHeader>
     <form id={formId} noValidate onChange={() => { if (formError) setFormError('') }} onSubmit={(event) => void submit(event)}>
       <label className="field"><span>레시피 이름</span>
         <input className="name-input" value={name} maxLength={100}
@@ -202,14 +202,12 @@ export function RecipeEditor({ source, save, close }: {
             const placement = drop && drop.target === index && drop.source !== index
               ? drop.source < index ? 'after' : 'before' : undefined
             return <div className="stage-grid" key={stage.key} data-dragged={drop?.source === index || undefined} data-drop={placement}>
-              <button type="button" className="stage-grip" aria-label={`${actionLabel} 순서 이동`}
-                aria-keyshortcuts="ArrowUp ArrowDown" title="끌어서 순서 이동" {...reorder.handleProps(stage.key, index)}>
-                <Icon name="grip" />
-              </button>
-              <button type="button" className="stage-name" aria-label={`${actionLabel} 설정`} aria-haspopup="dialog"
+              <IconButton icon="grip" className="stage-grip" label={`${actionLabel} 순서 이동`}
+                aria-keyshortcuts="ArrowUp ArrowDown" title="끌어서 순서 이동" {...reorder.handleProps(stage.key, index)} />
+              <Button className="stage-name" aria-label={`${actionLabel} 설정`} aria-haspopup="dialog"
                 title={`${label} 설정`} onClick={() => openOptions(stage)}>
                 <span>{label}</span><Icon name="settings" />
-              </button>
+              </Button>
               {stage.type === 'reminder' ? <>
                 <label className="field reminder-text">
                   <span className="sr-only">리마인더 내용</span>
@@ -243,16 +241,16 @@ export function RecipeEditor({ source, save, close }: {
             </div>
           })}
         </div>
-        <div className="inline-actions">
-          <button type="button" className="secondary" disabled={stepCount >= STEP_LIMIT} onClick={() => add('step')}>+ 단계</button>
-          <button type="button" className="secondary" disabled={!canAddReminder} onClick={() => add('reminder')}>+ 리마인더</button>
+        <div className="actions">
+          <Button disabled={stepCount >= STEP_LIMIT} onClick={() => add('step')}>+ 단계</Button>
+          <Button disabled={!canAddReminder} onClick={() => add('reminder')}>+ 리마인더</Button>
         </div>
       </section>
       <label className="field editor-section editor-prep-note"><span>준비 메모</span>
         <textarea value={prepNote} maxLength={RECIPE_NOTES_LIMIT} rows={3} placeholder="예: C40 22클릭 · V60 · 아바카"
           onChange={(event) => setPrepNote(event.target.value)} />
       </label>
-      {formError && <p role="alert" className="notice">{formError}</p>}
+      {formError && <p role="alert" className="notice notice--error">{formError}</p>}
     </form>
     {current && <Sheet title={currentStep ? '단계 설정' : '리마인더 설정'} close={() => setMenu(undefined)}>
       {current.type === 'reminder' && <p className="muted">시각은 추출 시작 기준입니다. 비워두면 앞 단계가 끝날 때 표시됩니다.</p>}
@@ -268,8 +266,17 @@ export function RecipeEditor({ source, save, close }: {
           }} />
         </label>}
       </div>}
-      <div className="sheet-actions">
-        {currentStep && canEditFlow && <button className="primary" type="button"
+      <div className="actions">
+        <Button disabled={stageIndex === 0} onClick={() => shift(-1)}>위로 이동</Button>
+        <Button disabled={stageIndex === stages.length - 1} onClick={() => shift(1)}>아래로 이동</Button>
+        {currentStep && <Button variant="quiet" disabled={!canAddReminder} onClick={() => add('reminder', stageIndex + 1)}>아래에 리마인더 추가</Button>}
+        <Button variant="quiet" tone="danger" disabled={!!currentStep && stepCount === 1}
+          onClick={() => { setStages(stages.filter((stage) => stage.key !== menu)); setMenu(undefined); setFormError('') }}>
+          {currentStep ? '단계 삭제' : '리마인더 삭제'}
+        </Button>
+      </div>
+      {currentStep && canEditFlow && <div className="actions actions--end">
+        <Button variant="primary"
           disabled={!flowEdited || !(numeric(flowDraft) > 0) || !!numberIssue(currentStep.waterG, MIN_QUANTITY, 2000) ||
             !!numberIssue(String(Number((numeric(currentStep.waterG) / numeric(flowDraft)).toFixed(6))), MIN_QUANTITY, 600)}
           onClick={() => {
@@ -277,15 +284,8 @@ export function RecipeEditor({ source, save, close }: {
             updateStep(currentStep.key, { pourSec })
             issue(`${currentStep.key}-pourSec`, '')
             setMenu(undefined)
-          }}>유량 적용</button>}
-        <button className="secondary" disabled={stageIndex === 0} onClick={() => shift(-1)}>위로 이동</button>
-        <button className="secondary" disabled={stageIndex === stages.length - 1} onClick={() => shift(1)}>아래로 이동</button>
-        {currentStep && <button className="text-button" disabled={!canAddReminder} onClick={() => add('reminder', stageIndex + 1)}>아래에 리마인더 추가</button>}
-        <button className="text-button" disabled={!!currentStep && stepCount === 1}
-          onClick={() => { setStages(stages.filter((stage) => stage.key !== menu)); setMenu(undefined); setFormError('') }}>
-          {currentStep ? '단계 삭제' : '리마인더 삭제'}
-        </button>
-      </div>
+          }}>유량 적용</Button>
+      </div>}
     </Sheet>}
   </section>
 }

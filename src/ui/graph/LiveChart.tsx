@@ -2,14 +2,13 @@ import { memo, useEffect, useId, useRef, type PointerEvent } from 'react'
 import type { BrewEngine, Point } from '../../core/brew/engine'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
 import { animateVisible } from '../motion/animation'
-import { formatTime, LIVE_SECONDS, liveWeightRange, overviewWeightRange, plot, projectX, samplePath, viewport, weightTickStep, type View } from './projection'
+import { CHART_WIDTH, formatTime, LIVE_SECONDS, liveWeightRange, overviewWeightRange, plot, projectX, samplePath, viewport, WEIGHT_LABEL_INSET, weightTickStep, type View } from './projection'
 
 type Review = { sec?: number; point?: Point; duration: number; seek: (sec: number) => void }
 type Props = { engine: BrewEngine; guide?: Guide; showGuide: boolean; overview: boolean; review?: Review }
 const ns = 'http://www.w3.org/2000/svg'
 const center = (plot.left + plot.right) / 2
-const chartWidth = 360
-const edgeInset = chartWidth - plot.right
+const edgeInset = CHART_WIDTH - plot.right
 const referenceHeight = 405
 const needleBottom = 351
 
@@ -41,7 +40,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
   const options = useRef({ guide, showGuide, overview, review })
-  const chartBox = useRef({ width: chartWidth, right: plot.right, bottom: plot.bottom })
+  const chartBox = useRef({ width: CHART_WIDTH, right: plot.right, bottom: plot.bottom })
   const renderedView = useRef<View | undefined>(undefined)
   const pan = useRef<{ pointerId: number; clientX: number; sec: number; secondsPerPixel: number } | undefined>(undefined)
   const wake = useRef<() => void>(() => {})
@@ -122,7 +121,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         tag: 'line', props: { x1: plot.left, x2: right, y1: y(g), y2: y(g), class: 'grid-line' },
       })))
       reconcile(weightLabels, weights.map((g) => ({
-        tag: 'text', props: { x: right - 5, y: Math.max(plot.top + 10, y(g) - 4) }, label: String(g),
+        tag: 'text', props: { x: right - WEIGHT_LABEL_INSET, y: Math.max(plot.top + 10, y(g) - 4) }, label: String(g),
       })))
       const tStep = [5, 10, 15, 20, 30, 40, 60, 120, 300, 600, 1200, 3600].find((step) => view.span / step <= 6) ?? Math.ceil(view.span / 18000) * 3600
       const times: number[] = []
@@ -202,7 +201,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       const { width, height } = contentRect
       if (!width || !height) return
       // Give wide screens more plot width without magnifying text or shrinking the plot vertically.
-      const viewWidth = Math.max(chartWidth, width)
+      const viewWidth = Math.max(CHART_WIDTH, width)
       const viewHeight = viewWidth * height / width
       const extra = viewHeight - referenceHeight
       const bottom = plot.bottom + extra
@@ -241,7 +240,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
   }
 
   return <div className="live-chart-area">
-    <svg ref={svg} className="live-chart" viewBox={`0 0 ${chartWidth} ${referenceHeight}`} role="img" aria-label="경과 시간별 누적 물량과 예정 타임라인">
+    <svg ref={svg} className="live-chart" viewBox={`0 0 ${CHART_WIDTH} ${referenceHeight}`} role="img" aria-label="경과 시간별 누적 물량과 예정 타임라인">
       <defs>
         <clipPath id={`${id}-plot`}><rect data-plot-clip="" x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} /></clipPath>
         <clipPath id={`${id}-time`}><rect data-time-clip="" x={plot.left} y="339" width={plot.right - plot.left} height="62" /></clipPath>

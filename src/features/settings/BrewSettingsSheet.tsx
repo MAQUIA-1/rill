@@ -1,4 +1,6 @@
 import { Sheet } from '../../ui/components/Sheet'
+import { Button } from '../../ui/components/Button'
+import { Toggle } from '../../ui/components/Toggle'
 import type { ScaleStatus } from '../../core/scale/types'
 
 export const bluetoothAvailable = () => window.isSecureContext && !!navigator.bluetooth
@@ -29,17 +31,16 @@ export function BrewSettingsSheet({ mode, status, current, showGuide, hasRecipe,
     {status.message && <p role="status" className="notice">{status.message}</p>}
     {!canBluetooth && <p className="muted">이 환경에서 Bluetooth 저울을 연결할 수 없습니다. 실제 연결에는 HTTPS의 Android Chrome이 필요합니다.</p>}
     {canBluetooth && !supportsDot && <p className="muted">TIMEMORE DOT 실기기 검증 대기 중</p>}
-    <div className="sheet-actions">
-      {canBluetooth && supportsDot && (!active || current === 'dot') && <button className="secondary" disabled={busy || (current === 'dot' && status.kind === 'ready')} onClick={() => choose('dot')}>Bluetooth 저울 연결</button>}
-      {(!active || current === 'mock') && <button className="secondary" disabled={busy ||
-        (current === 'mock' && status.kind === 'ready')} onClick={() => choose('mock')}>Mock 저울 연결</button>}
-      {connected && <button className="text-button" disabled={busy} onClick={disconnect}>연결 해제</button>}
+    <div className="actions">
+      {canBluetooth && supportsDot && (!active || current === 'dot') && <Button variant="primary"
+        disabled={busy || (current === 'dot' && status.kind === 'ready')} onClick={() => choose('dot')}>Bluetooth 저울 연결</Button>}
+      {(!active || current === 'mock') && <Button variant={canBluetooth && supportsDot ? 'secondary' : 'primary'}
+        disabled={busy || (current === 'mock' && status.kind === 'ready')} onClick={() => choose('mock')}>Mock 저울 연결</Button>}
+      {connected && <Button variant="quiet" onClick={disconnect} disabled={busy}>연결 해제</Button>}
     </div>
-    {mode === 'settings' && <label className="toggle-row"><span>붓기 감지로 시작</span>
-      <input type="checkbox" checked={detectPour} disabled={active} onChange={(event) => toggleDetectPour(event.currentTarget.checked)} />
-    </label>}
-    {mode === 'settings' && hasRecipe && <label className="toggle-row"><span>레시피 가이드</span>
-      <input type="checkbox" checked={showGuide} onChange={(event) => toggleGuide(event.currentTarget.checked)} />
-    </label>}
+    {mode === 'settings' && <div>
+      <Toggle label="붓기 감지로 시작" checked={detectPour} disabled={active} change={toggleDetectPour} />
+      {hasRecipe && <Toggle label="레시피 가이드" checked={showGuide} change={toggleGuide} />}
+    </div>}
   </Sheet>
 }

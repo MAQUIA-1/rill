@@ -2,6 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import { sessionActive, type BrewEngine } from '../../core/brew/engine'
 import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/recipe'
 import { ConfirmActions } from '../../ui/components/ConfirmActions'
+import { Button, IconButton } from '../../ui/components/Button'
 import { Sheet } from '../../ui/components/Sheet'
 import { Icon } from '../../ui/components/Icon'
 import { LiveChart } from '../../ui/graph/LiveChart'
@@ -111,13 +112,10 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
 
   return <section className="brew-screen" aria-label="브루잉">
     <header className="screen-header">
-      <button type="button" className="recipe-picker" aria-label={`레시피 선택 · ${recipe?.name ?? '자유 추출'}`} disabled={active || finished} onClick={openLibrary}>
+      <Button variant="quiet" className="recipe-picker" aria-label={`레시피 선택 · ${recipe?.name ?? '자유 추출'}`} disabled={active || finished} onClick={openLibrary}>
         <span>{recipe?.name ?? '자유 추출'}</span><Icon name="chevron" />
-      </button>
-      <button type="button" className="icon-button" aria-label="설정" title="설정"
-        aria-haspopup="dialog" onClick={() => setSheet('settings')}>
-        <Icon name="settings" />
-      </button>
+      </Button>
+      <IconButton icon="settings" label="설정" aria-haspopup="dialog" onClick={() => setSheet('settings')} />
     </header>
     <div className="metrics">
       <div className={stale ? 'stale' : ''}>
@@ -137,27 +135,23 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
     {reminders?.length ? <BrewReminder engine={engine} reminders={reminders} meta={meta} />
       : canReview
         ? <div className="brew-meta review-meta">{reviewing
-          ? <button className="text-button" type="button" onClick={() => setReviewSec(undefined)}>종료 시점</button>
+          ? <Button variant="quiet" onClick={() => setReviewSec(undefined)}>종료 시점</Button>
           : <span>그래프를 밀어 시점 보기</span>}</div>
         : <div className="brew-meta">{meta}</div>}
     <div className="brew-actions">
       {ready && driver?.capabilities.tare &&
-        <button className="icon-button brew-tare" type="button" aria-label="저울 영점 조정" title="저울 영점 조정"
+        <IconButton className="brew-tare" icon="tare" label="저울 영점 조정"
           disabled={state.tarePending || state.overloaded}
-          onClick={() => { setError(''); void engine.tare().catch((cause: Error) => setError(cause.message)) }}>
-          <Icon name="tare" />
-        </button>}
-      <button className="primary brew-primary" type="button" aria-label={primaryLabel} title={primaryLabel}
+          onClick={() => { setError(''); void engine.tare().catch((cause: Error) => setError(cause.message)) }} />}
+      <Button variant="primary" className="brew-primary" aria-label={primaryLabel} title={primaryLabel}
         disabled={connecting || awaitingSample || (ready && (state.tarePending || state.overloaded))} onClick={primary}>
         <Icon name={primaryIcon} />
-      </button>
-      {canChangeView && <button className="icon-button brew-viewport" type="button"
-        aria-label={viewLabel} title={viewLabel} onClick={() => setView(!overview)}>
-        <Icon name={overview ? 'live' : 'overview'} />
-      </button>}
+      </Button>
+      {canChangeView && <IconButton className="brew-viewport" icon={overview ? 'live' : 'overview'}
+        label={viewLabel} onClick={() => setView(!overview)} />}
     </div>
     {sheet === 'reset' && <Sheet title="새 추출" description="완료한 추출을 지우고 준비 화면으로 돌아갑니다." close={() => setSheet(undefined)}>
-      <ConfirmActions label="새 추출" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />
+      <ConfirmActions label="새 추출" tone="danger" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />
     </Sheet>}
     {sheet && sheet !== 'reset' && <BrewSettingsSheet mode={sheet} status={error ? { ...state.scale, message: error } : state.scale} current={driver?.id} busy={busy} showGuide={showGuide}
       hasRecipe={!!recipe} supportsDot={supportsDot} active={active} detectPour={detectPour} close={() => setSheet(undefined)}

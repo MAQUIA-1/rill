@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { Icon } from './Icon'
+import { IconButton } from './Button'
 
 export function Sheet({ title, description, children, close }: {
   title: string
@@ -19,11 +19,14 @@ export function Sheet({ title, description, children, close }: {
     onCancel={(event) => { event.preventDefault(); close() }}
     onClick={(event) => { if (event.target === event.currentTarget) close() }}>
     <div className="sheet-content">
-      <div className="between"><h2 id={id}>{title}</h2>
-        <button type="button" className="icon-button" aria-label="닫기" onClick={close}><Icon name="close" /></button>
+      <div className="sheet-header">
+        <h2 id={id}>{title}</h2>
+        <IconButton icon="close" label="닫기" onClick={close} />
       </div>
-      {description && <p id={`${id}-description`} className="notice">{description}</p>}
-      {children}
+      <div className="sheet-body">
+        {description && <p id={`${id}-description`} className="muted">{description}</p>}
+        {children}
+      </div>
     </div>
   </dialog>
 }

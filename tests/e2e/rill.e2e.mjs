@@ -317,6 +317,22 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await page.getByRole('button', { name: '편집', exact: true }).click()
   await page.getByLabel('레시피 이름').fill('아침 레시피')
   const profile = page.getByRole('region', { name: '추출 프로파일' })
+  const preview = profile.getByRole('img', { name: '레시피 누적 물량 미리보기' })
+  const plot = await preview.evaluate((svg) => {
+    const right = svg.querySelector('.grid-line').x2.baseVal.value
+    const curve = svg.querySelector('.actual-line')
+    const timeline = [...svg.querySelectorAll('.phase')].at(-1)
+    return {
+      edge: svg.viewBox.baseVal.width - right,
+      curveGap: right - curve.getPointAtLength(curve.getTotalLength()).x,
+      timelineGap: right - timeline.x.baseVal.value - timeline.width.baseVal.value,
+      labelsInside: [...svg.querySelectorAll('.chart-weight-labels text')].every((label) => label.x.baseVal[0].value < right),
+    }
+  })
+  assert.ok(plot.edge <= 8)
+  assert.ok(Math.abs(plot.curveGap) < 0.01)
+  assert.ok(plot.timelineGap <= 3)
+  assert.equal(plot.labelsInside, true)
   const dose = page.getByLabel('원두량 · g')
   await dose.fill('')
   await page.getByRole('button', { name: '저장' }).click()

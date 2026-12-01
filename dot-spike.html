@@ -2,23 +2,33 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>rill · DOT 진단</title>
+  <link rel="stylesheet" href="/src/app/styles.css">
 </head>
 <body>
-  <main>
+  <main class="app-shell diagnostic">
     <h1>DOT 진단</h1>
-    <p>Android Chrome에서 DOT를 선택한 뒤, 알려진 추로 측정값을 기록하세요.</p>
-    <button id="connect">연결</button>
-    <button id="disconnect">연결 해제</button>
-    <p id="status" role="status"></p>
-    <label>송신 CRC <select id="crc"><option value="reflected">Reflected</option><option value="msb">MSB-first</option><option value="reserved-zero">Zero</option></select></label>
-    <button data-cmd="6">단위 읽기</button>
-    <button data-cmd="5">배터리 읽기</button>
-    <button data-cmd="13">영점 요청</button>
-    <p><label>실측 메모 <input id="note" placeholder="예: 10 g 추를 올림"></label> <button id="mark">메모 추가</button></p>
-    <button id="download">캡처 저장</button>
-    <pre id="log"></pre>
+    <p class="muted">Android Chrome에서 DOT를 선택한 뒤, 알려진 추로 측정값을 기록하세요.</p>
+    <div class="actions">
+      <button id="connect" class="button button--primary">연결</button>
+      <button id="disconnect" class="button button--quiet">연결 해제</button>
+    </div>
+    <p id="status" class="notice" role="status"></p>
+    <label class="field"><span>송신 CRC</span>
+      <select id="crc"><option value="reflected">Reflected</option><option value="msb">MSB-first</option><option value="reserved-zero">Zero</option></select>
+    </label>
+    <div class="actions">
+      <button data-cmd="6" class="button button--secondary">단위 읽기</button>
+      <button data-cmd="5" class="button button--secondary">배터리 읽기</button>
+      <button data-cmd="13" class="button button--secondary">영점 요청</button>
+    </div>
+    <label class="field"><span>실측 메모</span><input id="note" placeholder="예: 10 g 추를 올림"></label>
+    <div class="actions">
+      <button id="mark" class="button button--secondary">메모 추가</button>
+      <button id="download" class="button button--primary">캡처 저장</button>
+    </div>
+    <pre id="log" class="diagnostic-log"></pre>
   </main>
   <script type="module" src="/src/features/settings/dotSpike.ts"></script>
 </body>

@@ -1,0 +1,48 @@
+:root {
+  --canvas: #15191C;
+  --surface: #1E2326;
+  --surface-hover: #2C3336;
+  --grid: #2C3336;
+  --text-primary: #E8EDEC;
+  --text-secondary: #8C9699;
+  --accent: #CAFCE8;
+  --action: #DAE6E3;
+  --border: #414C50;
+  --danger: #E7A896;
+  --scrim: #090D10A8;
+  --guide: #687E77;
+  --track: #354840;
+  --phase-pour: #456059;
+  --phase-active: #668279;
+
+  --font: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --type-caption: 11px;
+  --type-label: 12px;
+  --type-meta: 13px;
+  --type-control: 14px;
+  --type-body: 16px;
+  --type-section: 17px;
+  --type-title: 19px;
+  --weight-medium: 550;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+
+  --app-width: 520px;
+  --control-size: 44px;
+  --control-size-prominent: 50px;
+  --icon-size: 22px;
+  --radius-control: 11px;
+  --radius-pill: 999px;
+  --radius-sheet: 24px;
+  --duration-control: 185ms;
+  --duration-sheet: 280ms;
+  --ease-control: cubic-bezier(.2,.75,.28,1);
+  --ease-sheet: cubic-bezier(.18,.78,.28,1);
+  --opacity-disabled: .42;
+}

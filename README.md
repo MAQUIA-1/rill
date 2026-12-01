@@ -33,3 +33,9 @@ npm run test:e2e
 브라우저를 직접 조작해 검수할 때는 `npx --no-install playwright cli`를 사용할 수 있다.
 
 TIMEMORE DOT 연결은 실기기 검증 대기 상태다. 패킷을 수집할 때는 Android Chrome에서 HTTPS 배포의 `dot-spike.html`을 연다.
+
+## 공통 UI
+
+색상, 글자 크기, 간격, 터치 영역, 모서리와 전환은 [tokens.css](src/ui/styles/tokens.css)에서 정의한다. [components.css](src/ui/styles/components.css)는 버튼, 입력, 토글, 시트의 공통 스타일을 제공한다.
+
+`Button`의 `primary`는 저장·적용 같은 주요 동작, `secondary`는 보조 동작, `quiet`는 가벼운 동작, `row`는 목록과 시트 메뉴에 사용한다. 아이콘만 있는 버튼은 `IconButton`에 접근성 이름을 전달한다. 삭제처럼 되돌리기 어려운 동작에는 `tone="danger"`를 사용한다. 팝업은 `Sheet`, 확인 버튼의 묶음은 `ConfirmActions`를 사용한다.

@@ -1,6 +1,7 @@
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { useRef, useState } from 'react'
 import { ConfirmActions } from '../ui/components/ConfirmActions'
+import { Button } from '../ui/components/Button'
 import { Sheet } from '../ui/components/Sheet'
 import { sessionActive, type BrewEngine } from '../core/brew/engine'
 
@@ -34,13 +35,13 @@ export function UpdatePrompt({ engine, active, finished }: { engine: BrewEngine;
   }
 
   if ((!needRefresh && !activated) || active || dismissed) return null
-  return <div className="update-prompt">
-    <span role="status">{error || 'rill 업데이트 가능'}</span>
-    <button className="text-button" disabled={applying} onClick={() => {
+  return <div className="actions update-prompt">
+    <span className={error ? 'notice--error' : undefined} role={error ? 'alert' : 'status'}>{error || 'rill 업데이트 가능'}</span>
+    <Button disabled={applying} onClick={() => {
       if (finished) setConfirming(true)
       else applyUpdate()
-    }}>적용</button>
-    <button className="text-button" disabled={applying} onClick={() => setDismissed(true)}>나중에</button>
+    }}>적용</Button>
+    <Button variant="quiet" disabled={applying} onClick={() => setDismissed(true)}>나중에</Button>
     {finished && confirming && <Sheet title="업데이트 적용" description="업데이트하면 완료한 추출이 지워집니다." close={() => setConfirming(false)}>
       <ConfirmActions label="적용" cancel={() => setConfirming(false)} confirm={applyUpdate} />
     </Sheet>}

@@ -94,7 +94,7 @@ export function App() {
   }
 
   return <main className="app-shell">
-    {storageError && <p role="alert" className="notice">레시피 저장소 오류 · {storageError}</p>}
+    {storageError && <p role="alert" className="notice notice--error">레시피 저장소 오류 · {storageError}</p>}
     {!active && importing
       ? <ImportRecipe key={hash} {...importing} cancel={cancelImport} save={async (recipe) => {
         if (loading) throw new Error('레시피 저장소를 여는 중입니다.')
