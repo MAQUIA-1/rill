@@ -3,7 +3,7 @@ import { dailyRecipe, recipeSchema, storedRecipeSchema, type Recipe } from '../c
 
 export type RecipeRow = { id: string; createdAt: number; updatedAt: number; recipe: Recipe }
 type StoredRecipeRow = Omit<RecipeRow, 'recipe'> & { recipe: unknown }
-export type Preferences = { id: 'app'; selectedId?: string; showGuide: boolean }
+export type Preferences = { id: 'app'; selectedId?: string; showGuide: boolean; detectPour?: boolean }
 class RillDatabase extends Dexie {
   recipes!: EntityTable<StoredRecipeRow, 'id'>
   preferences!: EntityTable<Preferences, 'id'>

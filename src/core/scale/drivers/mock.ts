@@ -47,8 +47,12 @@ export class MockDriver implements ScaleDriver {
     this.tick()
   }
 
+  sessionArmed(atMs: number) {
+    this.start = atMs + 2500
+  }
+
   sessionStarted(atMs: number) {
-    this.start = atMs
+    this.start ??= atMs
   }
 
   sessionEnded() {

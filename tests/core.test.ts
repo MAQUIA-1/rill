@@ -96,6 +96,67 @@ describe('brew engine', () => {
     engine.dispose()
   })
 
+  it('arms without advancing time and starts from the first confirmed weight increase', async () => {
+    vi.useFakeTimers()
+    let now = 200
+    const engine = new BrewEngine(() => now)
+    const replay = driver()
+    await engine.useDriver(replay.adapter)
+    replay.add(190, 30.1)
+    expect(engine.start(dailyRecipe, true)).toBe(true)
+    replay.add(300, 31.2)
+    replay.add(400, 30.2)
+    replay.add(500, 31.1, false, 4.2)
+    now = 500
+    expect(engine.snapshot().stage).toBe('armed')
+    expect(engine.elapsed()).toBe(0)
+    expect(engine.samples).toEqual([])
+    replay.add(500, 31.1)
+    expect(engine.snapshot().stage).toBe('armed')
+    replay.add(600, 31.6)
+    now = 600
+    expect(engine.snapshot().stage).toBe('brewing')
+    expect(engine.elapsed()).toBe(0.1)
+    expect(engine.samples.map(({ elapsedSec, sample }) => [elapsedSec, sample.weightG])).toEqual([[0, 31.1], [0.1, 31.6]])
+    expect(engine.samples[0].flowGps).toBe(4.2)
+    engine.dispose()
+  })
+
+  it('requires explicit arming again after cancellation, missed packets or scale errors', async () => {
+    vi.useFakeTimers()
+    let now = 100
+    const engine = new BrewEngine(() => now)
+    const replay = driver()
+    await engine.useDriver(replay.adapter)
+    replay.add(100, 0)
+    engine.start(undefined, true)
+    engine.cancelStart()
+    replay.add(180, 2)
+    replay.add(250, 4)
+    expect(engine.snapshot().stage).toBe('ready')
+    now = 250
+    engine.start(undefined, true)
+    replay.add(300, 6)
+    replay.add(800, 10)
+    expect(engine.snapshot().stage).toBe('ready')
+    now = 800
+    engine.start(undefined, true)
+    replay.add(900, 3500, true)
+    expect(engine.snapshot().stage).toBe('ready')
+    expect(engine.snapshot().overloaded).toBe(true)
+    replay.add(1000, 0)
+    now = 1000
+    engine.start(undefined, true)
+    vi.advanceTimersByTime(500)
+    expect(engine.snapshot()).toMatchObject({ stage: 'idle', scale: { kind: 'stale' } })
+    replay.add(1550, 25)
+    replay.add(1650, 30)
+    expect(engine.snapshot().stage).toBe('ready')
+    expect(engine.elapsed()).toBe(0)
+    expect(engine.samples).toEqual([])
+    engine.dispose()
+  })
+
   it('preserves overload/negative samples and marks gaps, zero shifts and disconnections', async () => {
     vi.useFakeTimers()
     const engine = new BrewEngine(() => 0)

@@ -1,7 +1,7 @@
 import type { Point } from '../../core/brew/engine'
 import type { Guide } from '../../core/recipe/recipe'
 
-export const plot = { left: 8, right: 323, top: 47, bottom: 329 }
+export const plot = { left: 8, right: 352, top: 47, bottom: 329 }
 export const LIVE_SECONDS = 53
 export type View = { leftSec: number; span: number }
 

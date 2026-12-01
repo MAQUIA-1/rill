@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
-import type { BrewEngine } from '../../core/brew/engine'
+import { sessionActive, type BrewEngine } from '../../core/brew/engine'
 import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/recipe'
 import { ConfirmActions } from '../../ui/components/ConfirmActions'
 import { Sheet } from '../../ui/components/Sheet'
@@ -9,11 +9,13 @@ import { FlowGauge } from '../../ui/graph/FlowGauge'
 import { BrewSettingsSheet } from '../settings/BrewSettingsSheet'
 import { BrewReminder } from './BrewReminder'
 
-export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, connect, disconnect, supportsDot }: {
+export function BrewView({ engine, selected, showGuide, setGuide, detectPour, setDetectPour, openLibrary, connect, disconnect, supportsDot }: {
   engine: BrewEngine
   selected?: Recipe
   showGuide: boolean
   setGuide: (value: boolean) => void
+  detectPour: boolean
+  setDetectPour: (value: boolean) => void
   openLibrary: () => void
   connect: (kind: 'mock' | 'dot') => Promise<void>
   disconnect: () => Promise<void>
@@ -27,8 +29,10 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
   const [error, setError] = useState('')
   const ready = state.stage === 'ready'
   const brewing = state.stage === 'brewing'
+  const armed = state.stage === 'armed'
+  const active = sessionActive(state.stage)
   const finished = state.stage === 'finished'
-  const recipe = brewing || finished ? state.recipe : selected
+  const recipe = active || finished ? state.recipe : selected
   const guide = useMemo(() => recipe ? deriveGuide(recipe) : undefined, [recipe])
   const overview = view ?? finished
   const meta = useMemo(() => recipe ? describeRecipe(recipe) : undefined, [recipe])
@@ -52,13 +56,14 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
   const endStatus = state.endedWith === 'overload' ? '완료 시 저울 과부하'
     : state.endedWith === 'stale' ? '완료 시 측정 중단 · 마지막 측정값' : ''
   const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? '저울 과부하' : ''))
-    || (state.zeroShift ? '영점 또는 무게 급변 감지' : state.negative ? '음수 무게 감지' : '')
+    || (armed ? '붓기 감지 대기 중' : state.zeroShift ? '영점 또는 무게 급변 감지' : state.negative ? '음수 무게 감지' : '')
 
   const connecting = state.scale.kind === 'connecting' || (state.stage === 'idle' && busy)
   const awaitingSample = state.stage === 'idle' && state.scale.kind === 'ready'
-  const primaryLabel = brewing ? '추출 완료' : finished ? '새 추출' : ready ? '추출 시작'
+  const primaryLabel = armed ? '감지 대기 취소' : brewing ? '추출 완료' : finished ? '새 추출'
+    : ready ? detectPour ? '붓기 감지 대기 시작' : '추출 시작'
     : connecting ? '저울 연결 중' : awaitingSample ? '첫 측정 대기 중' : '저울 연결'
-  const primaryIcon = brewing ? 'finish' : finished ? 'reset' : ready ? 'play' : 'bluetooth'
+  const primaryIcon = active ? 'finish' : finished ? 'reset' : ready ? 'play' : 'bluetooth'
   const viewLabel = overview ? '확대 보기' : '전체 보기'
   const canChangeView = brewing || finished || (showGuide && !!guide)
 
@@ -89,14 +94,16 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
 
   function primary() {
     setError('')
-    if (brewing) {
+    if (armed) {
+      engine.cancelStart()
+    } else if (brewing) {
       engine.finish()
       setView(undefined)
     } else if (finished) {
       if (engine.samples.length) setSheet('reset')
       else prepareNewBrew()
     } else if (ready) {
-      if (engine.start(selected)) setView(undefined)
+      if (engine.start(selected, detectPour)) setView(undefined)
     } else {
       setSheet('connect')
     }
@@ -104,7 +111,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
 
   return <section className="brew-screen" aria-label="브루잉">
     <header className="screen-header">
-      <button type="button" className="recipe-picker" aria-label={`레시피 선택 · ${recipe?.name ?? '자유 추출'}`} disabled={brewing || finished} onClick={openLibrary}>
+      <button type="button" className="recipe-picker" aria-label={`레시피 선택 · ${recipe?.name ?? '자유 추출'}`} disabled={active || finished} onClick={openLibrary}>
         <span>{recipe?.name ?? '자유 추출'}</span><Icon name="chevron" />
       </button>
       <button type="button" className="icon-button" aria-label="설정" title="설정"
@@ -153,7 +160,8 @@ export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, c
       <ConfirmActions label="새 추출" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />
     </Sheet>}
     {sheet && sheet !== 'reset' && <BrewSettingsSheet mode={sheet} status={error ? { ...state.scale, message: error } : state.scale} current={driver?.id} busy={busy} showGuide={showGuide}
-      hasRecipe={!!recipe} supportsDot={supportsDot} brewing={brewing} close={() => setSheet(undefined)} toggleGuide={setGuide}
+      hasRecipe={!!recipe} supportsDot={supportsDot} active={active} detectPour={detectPour} close={() => setSheet(undefined)}
+      toggleGuide={setGuide} toggleDetectPour={setDetectPour}
       choose={(kind) => void connectionAction(() => connect(kind), true)}
       disconnect={() => void connectionAction(disconnect, false)} />}
   </section>

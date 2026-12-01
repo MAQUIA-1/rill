@@ -3,7 +3,7 @@ import type { ScaleStatus } from '../../core/scale/types'
 
 export const bluetoothAvailable = () => window.isSecureContext && !!navigator.bluetooth
 
-export function BrewSettingsSheet({ mode, status, current, showGuide, hasRecipe, busy, supportsDot, brewing, choose, disconnect, toggleGuide, close }: {
+export function BrewSettingsSheet({ mode, status, current, showGuide, hasRecipe, busy, supportsDot, active, detectPour, choose, disconnect, toggleGuide, toggleDetectPour, close }: {
   mode: 'settings' | 'connect'
   status: ScaleStatus
   current?: string
@@ -11,10 +11,12 @@ export function BrewSettingsSheet({ mode, status, current, showGuide, hasRecipe,
   hasRecipe: boolean
   busy: boolean
   supportsDot: boolean
-  brewing: boolean
+  active: boolean
+  detectPour: boolean
   choose: (driver: 'mock' | 'dot') => void
   disconnect: () => void
   toggleGuide: (show: boolean) => void
+  toggleDetectPour: (enabled: boolean) => void
   close: () => void
 }) {
   const canBluetooth = bluetoothAvailable()
@@ -28,11 +30,14 @@ export function BrewSettingsSheet({ mode, status, current, showGuide, hasRecipe,
     {!canBluetooth && <p className="muted">이 환경에서 Bluetooth 저울을 연결할 수 없습니다. 실제 연결에는 HTTPS의 Android Chrome이 필요합니다.</p>}
     {canBluetooth && !supportsDot && <p className="muted">TIMEMORE DOT 실기기 검증 대기 중</p>}
     <div className="sheet-actions">
-      {canBluetooth && supportsDot && (!brewing || current === 'dot') && <button className="secondary" disabled={busy || (current === 'dot' && status.kind === 'ready')} onClick={() => choose('dot')}>Bluetooth 저울 연결</button>}
-      {(!brewing || current === 'mock') && <button className="secondary" disabled={busy ||
+      {canBluetooth && supportsDot && (!active || current === 'dot') && <button className="secondary" disabled={busy || (current === 'dot' && status.kind === 'ready')} onClick={() => choose('dot')}>Bluetooth 저울 연결</button>}
+      {(!active || current === 'mock') && <button className="secondary" disabled={busy ||
         (current === 'mock' && status.kind === 'ready')} onClick={() => choose('mock')}>Mock 저울 연결</button>}
       {connected && <button className="text-button" disabled={busy} onClick={disconnect}>연결 해제</button>}
     </div>
+    {mode === 'settings' && <label className="toggle-row"><span>붓기 감지로 시작</span>
+      <input type="checkbox" checked={detectPour} disabled={active} onChange={(event) => toggleDetectPour(event.currentTarget.checked)} />
+    </label>}
     {mode === 'settings' && hasRecipe && <label className="toggle-row"><span>레시피 가이드</span>
       <input type="checkbox" checked={showGuide} onChange={(event) => toggleGuide(event.currentTarget.checked)} />
     </label>}

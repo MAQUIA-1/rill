@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { BrewEngine } from '../core/brew/engine'
+import { BrewEngine, sessionActive } from '../core/brew/engine'
 import { DotDriver, verifiedDotProfile } from '../core/scale/drivers/dot'
 import { MockDriver } from '../core/scale/drivers/mock'
 import { dailyRecipe, type Recipe } from '../core/recipe/recipe'
@@ -32,7 +32,7 @@ export function App() {
   const [fileImport, setFileImport] = useState<Recipe>()
   const hash = useSyncExternalStore(subscribeHash, readHash)
   const stage = useSyncExternalStore(engine.subscribe, () => engine.snapshot().stage)
-  const brewing = stage === 'brewing'
+  const active = sessionActive(stage)
   const finished = stage === 'finished'
   const selected = rows.find((row) => row.id === prefs.selectedId)?.recipe
   const linkImport = useMemo(() => {
@@ -40,7 +40,7 @@ export function App() {
     try { return { recipe: readRecipeFragment(hash) } }
     catch (error) { return { problem: message(error) } }
   }, [hash])
-  useWakeLock(brewing)
+  useWakeLock(active)
   useEffect(() => {
     if (!bluetoothAvailable()) engine.unavailable({ kind: 'unsupported' })
     const dispose = (event: PageTransitionEvent) => { if (!event.persisted) engine.dispose() }
@@ -95,13 +95,13 @@ export function App() {
 
   return <main className="app-shell">
     {storageError && <p role="alert" className="notice">레시피 저장소 오류 · {storageError}</p>}
-    {!brewing && importing
+    {!active && importing
       ? <ImportRecipe key={hash} {...importing} cancel={cancelImport} save={async (recipe) => {
         if (loading) throw new Error('레시피 저장소를 여는 중입니다.')
         await persist(recipe)
         cancelImport()
       }} />
-      : !brewing && (library || editor || hash === '#/import')
+      : !active && (library || editor || hash === '#/import')
         ? editor && (creating || editing)
           ? <RecipeEditor key={hash} source={editing?.recipe} close={() => navigate('#/recipes')} save={async (recipe) => {
             await persist(recipe, editing?.id)
@@ -118,7 +118,8 @@ export function App() {
             duplicate={(row) => persist({ ...row.recipe, name: `${row.recipe.name.slice(0, 95)} 복사본` })}
             preview={(recipe) => { setFileImport(recipe); navigate('#/import') }} />
         : <BrewView engine={engine} selected={selected} showGuide={prefs.showGuide} setGuide={(showGuide) => preference({ showGuide })}
+          detectPour={prefs.detectPour ?? true} setDetectPour={(detectPour) => preference({ detectPour })}
           openLibrary={() => navigate('#/recipes')} connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} supportsDot={!!dot} />}
-    <UpdatePrompt engine={engine} brewing={brewing} finished={finished} />
+    <UpdatePrompt engine={engine} active={active} finished={finished} />
   </main>
 }

@@ -51,6 +51,7 @@ svg { display: block; max-width: 100%; }
   padding: calc(20px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
     calc(22px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
 }
+.app-shell:has(> .brew-screen) { padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
 .brew-screen {
   display: flex;
   flex-direction: column;
@@ -88,11 +89,12 @@ svg { display: block; max-width: 100%; }
   flex: 1 0 214px;
 }
 .live-chart { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.chart-scrubber { position: absolute; inset: 36px min(10%, 37px) 12px min(2%, 8px); cursor: ew-resize; touch-action: pan-y; }
+.chart-scrubber { position: absolute; inset: 36px min(2%, 8px) 12px; cursor: ew-resize; touch-action: pan-y; }
 .chart-scrubber[data-mode="pan"] { cursor: grab; }
 .chart-scrubber[data-mode="pan"]:active { cursor: grabbing; }
 .chart-scrubber:focus-visible { outline-offset: 1px; border-radius: 8px; }
 .live-chart text, .profile-preview text { fill: var(--text-secondary); font-size: 10.5px; }
+.chart-weight-labels { stroke: var(--canvas); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke fill; }
 .live-chart .chart-clock { fill: var(--text-primary); font-size: 26px; font-weight: 470; letter-spacing: -.032em; }
 .grid-line { fill: none; stroke: var(--grid); stroke-width: .8; }
 .grid-line.vertical { stroke-width: .6; opacity: .63; }

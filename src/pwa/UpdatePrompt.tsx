@@ -2,9 +2,9 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { useRef, useState } from 'react'
 import { ConfirmActions } from '../ui/components/ConfirmActions'
 import { Sheet } from '../ui/components/Sheet'
-import type { BrewEngine } from '../core/brew/engine'
+import { sessionActive, type BrewEngine } from '../core/brew/engine'
 
-export function UpdatePrompt({ engine, brewing, finished }: { engine: BrewEngine; brewing: boolean; finished: boolean }) {
+export function UpdatePrompt({ engine, active, finished }: { engine: BrewEngine; active: boolean; finished: boolean }) {
   const [activated, setActivated] = useState(false)
   const [applying, setApplying] = useState(false)
   const [dismissed, setDismissed] = useState(false)
@@ -13,7 +13,7 @@ export function UpdatePrompt({ engine, brewing, finished }: { engine: BrewEngine
   const requested = useRef(false)
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW({
     onNeedReload() {
-      if (requested.current && engine.snapshot().stage !== 'brewing') location.reload()
+      if (requested.current && !sessionActive(engine.snapshot().stage)) location.reload()
       else {
         setActivated(true)
         setApplying(false)
@@ -21,7 +21,7 @@ export function UpdatePrompt({ engine, brewing, finished }: { engine: BrewEngine
     },
   })
   function applyUpdate() {
-    if (engine.snapshot().stage === 'brewing') return
+    if (sessionActive(engine.snapshot().stage)) return
     setConfirming(false)
     if (activated) { location.reload(); return }
     setApplying(true)
@@ -33,7 +33,7 @@ export function UpdatePrompt({ engine, brewing, finished }: { engine: BrewEngine
     })
   }
 
-  if ((!needRefresh && !activated) || brewing || dismissed) return null
+  if ((!needRefresh && !activated) || active || dismissed) return null
   return <div className="update-prompt">
     <span role="status">{error || 'rill 업데이트 가능'}</span>
     <button className="text-button" disabled={applying} onClick={() => {

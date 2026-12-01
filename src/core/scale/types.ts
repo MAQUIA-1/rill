@@ -31,6 +31,7 @@ export interface ScaleDriver {
   tare(): Promise<void>
   subscribe(listener: (sample: ScaleSample) => void): () => void
   subscribeStatus(listener: (status: ScaleStatus) => void): () => void
+  sessionArmed?(atMs: number): void
   sessionStarted?(atMs: number): void
   sessionEnded?(): void
 }

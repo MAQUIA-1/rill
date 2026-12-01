@@ -2,7 +2,11 @@ import type { Recipe } from '../recipe/recipe'
 import type { ScaleDriver, ScaleSample, ScaleStatus } from '../scale/types'
 import { FlowWindow, STALE_MS } from './flow'
 
-export type BrewStage = 'idle' | 'ready' | 'brewing' | 'finished'
+export type BrewStage = 'idle' | 'ready' | 'armed' | 'brewing' | 'finished'
+export const sessionActive = (stage: BrewStage) => stage === 'armed' || stage === 'brewing'
+
+const START_GAIN_G = 1
+type PourArm = { atMs: number; baselineG: number; candidate?: Reading }
 export type Reading = { sample: ScaleSample; flowGps?: number }
 export type Point = { elapsedSec: number; breakBefore: boolean; sample: ScaleSample; flowGps?: number }
 type Snapshot = {
@@ -27,6 +31,7 @@ export class BrewEngine {
   private detach: (() => void)[] = []
   private staleTimer?: ReturnType<typeof setTimeout>
   private startMs?: number
+  private arm?: PourArm
   private finishMs?: number
   private lastPacket?: ScaleSample
   private breakNext = true
@@ -64,7 +69,7 @@ export class BrewEngine {
 
   async useDriver(driver: ScaleDriver) {
     if (this.driver === driver) return
-    if (this.state.stage === 'brewing') return
+    if (sessionActive(this.state.stage)) return
     const previous = this.driver
     this.detach.forEach((remove) => remove())
     this.detach = []
@@ -79,19 +84,39 @@ export class BrewEngine {
 
   unavailable(status: ScaleStatus) { this.onStatus(status) }
 
-  start(recipe?: Recipe) {
+  start(recipe?: Recipe, detectPour = false) {
     if (this.state.stage !== 'ready' || this.state.tarePending || this.state.overloaded) return false
-    const at = this.now()
-    this.startMs = at
+    const atMs = this.now()
+    const baseline = this.lastPacket
+    if (detectPour && (!baseline || atMs - baseline.receivedAtMs >= STALE_MS)) return false
+    this.startMs = detectPour ? undefined : atMs
     this.finishMs = undefined
     this.points = []
     this.lastPoint = undefined
     this.minimum = this.maximum = 0
     this.flow.clear()
     this.breakNext = true
-    this.driver?.sessionStarted?.(at)
-    this.update({ stage: 'brewing', recipe: recipe && structuredClone(recipe), negative: false, zeroShift: false })
+    const snapshot = recipe && structuredClone(recipe)
+    if (detectPour && baseline) {
+      this.arm = { atMs, baselineG: baseline.weightG }
+      this.update({ stage: 'armed', recipe: snapshot, negative: false, zeroShift: false })
+      this.driver?.sessionArmed?.(atMs)
+    } else {
+      this.driver?.sessionStarted?.(atMs)
+      this.update({ stage: 'brewing', recipe: snapshot, negative: false, zeroShift: false })
+    }
     return true
+  }
+
+  cancelStart() {
+    if (!this.arm) return
+    this.disarm()
+    this.update({ stage: this.lastPacket ? 'ready' : 'idle', recipe: undefined })
+  }
+
+  private disarm() {
+    this.arm = undefined
+    this.driver?.sessionEnded?.()
   }
 
   finish() {
@@ -149,7 +174,9 @@ export class BrewEngine {
 
   private onStatus = (scale: ScaleStatus) => {
     const stage = this.state.stage
-    const inactive = stage === 'idle' || stage === 'ready'
+    const cancelled = stage === 'armed' && scale.kind !== 'ready'
+    const inactive = stage === 'idle' || stage === 'ready' || cancelled
+    if (cancelled) this.disarm()
     if (scale.kind !== 'ready') {
       this.clearStaleTimer()
       this.resetTracking()
@@ -158,6 +185,7 @@ export class BrewEngine {
     }
     this.update({
       scale,
+      recipe: cancelled ? undefined : this.state.recipe,
       stage: inactive ? scale.kind === 'ready' && this.lastPacket ? 'ready' : 'idle' : stage,
       overloaded: (scale.kind === 'ready' || stage === 'finished') && this.state.overloaded,
     })
@@ -168,6 +196,35 @@ export class BrewEngine {
     this.staleTimer = setTimeout(() => {
       if (this.state.scale.kind === 'ready') this.onStatus({ ...this.state.scale, kind: 'stale' })
     }, STALE_MS)
+  }
+
+  private record(sample: ScaleSample, flowGps: number | undefined, breakBefore: boolean) {
+    const point = Object.freeze({ elapsedSec: this.elapsed(sample.receivedAtMs), breakBefore, sample, flowGps })
+    this.points.push(point)
+    if (sample.overload) return
+    this.lastPoint = point
+    this.minimum = Math.min(this.minimum, sample.weightG)
+    this.maximum = Math.max(this.maximum, sample.weightG)
+  }
+
+  private detectStart(arm: PourArm, sample: ScaleSample, flowGps?: number) {
+    if (sample.receivedAtMs < arm.atMs) return false
+    if (sample.weightG < arm.baselineG + START_GAIN_G) {
+      arm.candidate = undefined
+      return false
+    }
+    const first = arm.candidate
+    if (!first) {
+      arm.candidate = { sample, flowGps }
+      return false
+    }
+    if (sample.receivedAtMs <= first.sample.receivedAtMs) return false
+    this.arm = undefined
+    this.startMs = first.sample.receivedAtMs
+    this.record(first.sample, first.flowGps, true)
+    this.breakNext = false
+    this.driver?.sessionStarted?.(this.startMs)
+    return true
   }
 
   private onSample = (source: ScaleSample) => {
@@ -183,16 +240,20 @@ export class BrewEngine {
     this.lastPacket = sample
     this.scheduleStale()
     const scale: ScaleStatus = this.state.scale.kind === 'stale' ? { ...this.state.scale, kind: 'ready' } : this.state.scale
-    const stage = this.state.stage === 'idle' ? 'ready' : this.state.stage
+    let stage = this.state.stage === 'idle' ? 'ready' : this.state.stage
+    let recipe = this.state.recipe
     const flowGps = sample.overload ? undefined : this.flow.add(sample)
-    if (stage === 'brewing' && this.startMs !== undefined && sample.receivedAtMs >= this.startMs) {
-      const point = Object.freeze({ elapsedSec: this.elapsed(sample.receivedAtMs), breakBefore: this.breakNext || gap || suspectedZeroShift, sample, flowGps })
-      this.points.push(point)
-      if (!sample.overload) {
-        this.lastPoint = point
-        this.minimum = Math.min(this.minimum, sample.weightG)
-        this.maximum = Math.max(this.maximum, sample.weightG)
+    if (this.arm) {
+      if (gap || sample.overload) {
+        this.disarm()
+        stage = 'ready'
+        recipe = undefined
+      } else if (this.detectStart(this.arm, sample, flowGps)) {
+        stage = 'brewing'
       }
+    }
+    if (stage === 'brewing' && this.startMs !== undefined && sample.receivedAtMs >= this.startMs) {
+      this.record(sample, flowGps, this.breakNext || gap || suspectedZeroShift)
       this.breakNext = sample.overload
     }
     if (stage === 'finished') {
@@ -201,6 +262,6 @@ export class BrewEngine {
     }
     const negative = this.state.negative || (stage === 'brewing' && !sample.overload && sample.weightG < 0)
     const zeroShift = this.state.zeroShift || (stage === 'brewing' && suspectedZeroShift)
-    this.update({ scale, stage, overloaded: sample.overload, reading: sample.overload ? this.state.reading : { sample, flowGps }, negative, zeroShift })
+    this.update({ scale, stage, recipe, overloaded: sample.overload, reading: sample.overload ? this.state.reading : { sample, flowGps }, negative, zeroShift })
   }
 }

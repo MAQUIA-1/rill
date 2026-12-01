@@ -9,7 +9,7 @@ type Props = { engine: BrewEngine; guide?: Guide; showGuide: boolean; overview: 
 const ns = 'http://www.w3.org/2000/svg'
 const center = (plot.left + plot.right) / 2
 const chartWidth = 360
-const labelGutter = chartWidth - plot.right
+const edgeInset = chartWidth - plot.right
 const referenceHeight = 405
 const needleBottom = 351
 
@@ -55,7 +55,8 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
     const plotClip = node.querySelector<SVGRectElement>('[data-plot-clip]')!
     const timeClip = node.querySelector<SVGRectElement>('[data-time-clip]')!
     const timelineLayout = node.querySelector<SVGGElement>('[data-time-layout]')!
-    const horizontal = node.querySelector<SVGGElement>('[data-y]')!
+    const horizontal = node.querySelector<SVGGElement>('[data-y-grid]')!
+    const weightLabels = node.querySelector<SVGGElement>('[data-y]')!
     const vertical = node.querySelector<SVGGElement>('[data-x]')!
     const markers = node.querySelector<SVGGElement>('[data-labels]')!
     const timeline = node.querySelector<SVGGElement>('[data-timeline]')!
@@ -117,10 +118,12 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       const tickStep = weightTickStep(visibleHigh - visibleLow)
       const weights: number[] = []
       for (let g = Math.ceil(visibleLow / tickStep) * tickStep; g <= visibleHigh; g += tickStep) weights.push(g)
-      reconcile(horizontal, weights.flatMap((g): Mark[] => [
-        { tag: 'line', props: { x1: plot.left, x2: right, y1: y(g), y2: y(g), class: 'grid-line' } },
-        { tag: 'text', props: { x: width - 6, y: y(g) + 3.5, 'text-anchor': 'end' }, label: String(g) },
-      ]))
+      reconcile(horizontal, weights.map((g) => ({
+        tag: 'line', props: { x1: plot.left, x2: right, y1: y(g), y2: y(g), class: 'grid-line' },
+      })))
+      reconcile(weightLabels, weights.map((g) => ({
+        tag: 'text', props: { x: right - 5, y: Math.max(plot.top + 10, y(g) - 4) }, label: String(g),
+      })))
       const tStep = [5, 10, 15, 20, 30, 40, 60, 120, 300, 600, 1200, 3600].find((step) => view.span / step <= 6) ?? Math.ceil(view.span / 18000) * 3600
       const times: number[] = []
       for (let sec = Math.max(0, Math.ceil(view.leftSec / tStep) * tStep); sec <= view.leftSec + view.span; sec += tStep) times.push(sec)
@@ -203,7 +206,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       const viewHeight = viewWidth * height / width
       const extra = viewHeight - referenceHeight
       const bottom = plot.bottom + extra
-      const right = viewWidth - labelGutter
+      const right = viewWidth - edgeInset
       chartBox.current = { width: viewWidth, right, bottom }
       set(node, { viewBox: `0 0 ${viewWidth} ${viewHeight}` })
       set(plotClip, { width: right - plot.left, height: bottom - plot.top })
@@ -243,13 +246,14 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         <clipPath id={`${id}-plot`}><rect data-plot-clip="" x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} /></clipPath>
         <clipPath id={`${id}-time`}><rect data-time-clip="" x={plot.left} y="339" width={plot.right - plot.left} height="62" /></clipPath>
       </defs>
-      <g data-y="" />
+      <g data-y-grid="" />
       <g clipPath={`url(#${id}-plot)`}>
         <g data-x="" />
         <path data-guide="" className="guide-line" />
         <g data-labels="" />
         <path data-actual="" className="actual-line" />
       </g>
+      <g data-y="" className="chart-weight-labels" textAnchor="end" />
       <g data-time-layout="">
         <g clipPath={`url(#${id}-time)`} textAnchor="middle"><g data-timeline="" /><g data-reminders="" /><g data-ticks="" /></g>
       </g>
