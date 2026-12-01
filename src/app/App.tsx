@@ -1,0 +1,124 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { BrewEngine } from '../core/brew/engine'
+import { DotDriver, verifiedDotProfile } from '../core/scale/drivers/dot'
+import { MockDriver } from '../core/scale/drivers/mock'
+import { dailyRecipe, type Recipe } from '../core/recipe/recipe'
+import { readRecipeFragment } from '../core/recipe/share'
+import { BrewView } from '../features/brew/BrewView'
+import { ImportRecipe } from '../features/recipes/ImportRecipe'
+import { Library } from '../features/recipes/Library'
+import { RecipeEditor } from '../features/recipes/RecipeEditor'
+import { bluetoothAvailable } from '../features/settings/ConnectionSheet'
+import { UpdatePrompt } from '../pwa/UpdatePrompt'
+import { useWakeLock } from '../pwa/useWakeLock'
+import { defaultPreferences, loadLibrary, removeRecipe, savePreferences, saveRecipe, type RecipeRow } from '../storage/recipes'
+
+const subscribeHash = (listener: () => void) => {
+  window.addEventListener('hashchange', listener)
+  return () => window.removeEventListener('hashchange', listener)
+}
+const readHash = () => location.hash
+const navigate = (route: string) => { location.hash = route }
+const message = (error: unknown) => error instanceof Error ? error.message : '로컬 저장소에 접근할 수 없습니다.'
+
+export function App() {
+  const [engine] = useState(() => new BrewEngine())
+  const [mock] = useState(() => new MockDriver())
+  const [dot] = useState(() => verifiedDotProfile && new DotDriver(verifiedDotProfile))
+  const [rows, setRows] = useState<RecipeRow[]>([])
+  const [prefs, setPrefs] = useState(defaultPreferences)
+  const [loading, setLoading] = useState(true)
+  const [storageError, setStorageError] = useState('')
+  const [fileImport, setFileImport] = useState<Recipe>()
+  const hash = useSyncExternalStore(subscribeHash, readHash)
+  const stage = useSyncExternalStore(engine.subscribe, () => engine.snapshot().stage)
+  const brewing = stage === 'brewing'
+  const finished = stage === 'finished'
+  const selected = rows.find((row) => row.id === prefs.selectedId)?.recipe
+  const linkImport = useMemo(() => {
+    if (!hash.startsWith('#recipe=')) return
+    try { return { recipe: readRecipeFragment(hash) } }
+    catch (error) { return { problem: message(error) } }
+  }, [hash])
+  useWakeLock(brewing)
+  useEffect(() => {
+    if (!bluetoothAvailable()) engine.unavailable({ kind: 'unsupported' })
+    const dispose = (event: PageTransitionEvent) => { if (!event.persisted) engine.dispose() }
+    window.addEventListener('pagehide', dispose)
+    return () => { window.removeEventListener('pagehide', dispose); engine.dispose() }
+  }, [engine])
+
+  useEffect(() => {
+    let cancelled = false
+    void loadLibrary().then(({ rows, preferences }) => {
+      if (!cancelled) { setRows(rows); setPrefs(preferences) }
+    }).catch((error: unknown) => {
+      if (!cancelled) setStorageError(message(error))
+    }).finally(() => {
+      if (!cancelled) setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  async function connect(kind: 'mock' | 'dot') {
+    const driver = kind === 'mock' ? mock : dot
+    if (!driver) return
+    if (engine.currentDriver !== driver) {
+      await engine.useDriver(driver)
+      if (engine.currentDriver !== driver) throw new Error('추출 중에는 연결된 저울을 바꿀 수 없습니다.')
+    } else {
+      if (engine.snapshot().scale.kind === 'stale') await driver.disconnect()
+      await driver.connect()
+    }
+  }
+
+  function preference(change: Partial<typeof prefs>) {
+    setPrefs((previous) => ({ ...previous, ...change }))
+    if (!storageError) void savePreferences(change).catch((error: unknown) => setStorageError(message(error)))
+  }
+
+  async function persist(recipe: Recipe, id?: string) {
+    const saved = await saveRecipe(recipe, id)
+    setRows((current) => [saved, ...current.filter((row) => row.id !== saved.id)])
+  }
+
+  const library = hash === '#/recipes'
+  const editor = hash.startsWith('#/recipes/')
+  const editing = editor ? rows.find((row) => hash === `#/recipes/${row.id}`) : undefined
+  const creating = hash === '#/recipes/new'
+  const importing = linkImport ?? (hash === '#/import' && fileImport ? { recipe: fileImport } : undefined)
+
+  function cancelImport() {
+    setFileImport(undefined)
+    navigate('#/recipes')
+  }
+
+  return <main className="app-shell">
+    {storageError && <p role="alert" className="notice">레시피 저장소 오류 · {storageError}</p>}
+    {!brewing && importing
+      ? <ImportRecipe key={hash} {...importing} cancel={cancelImport} save={async (recipe) => {
+        if (loading) throw new Error('레시피 저장소를 여는 중입니다.')
+        await persist(recipe)
+        cancelImport()
+      }} />
+      : !brewing && (library || editor || hash === '#/import')
+        ? editor && (creating || editing)
+          ? <RecipeEditor key={hash} source={editing?.recipe} close={() => navigate('#/recipes')} save={async (recipe) => {
+            await persist(recipe, editing?.id)
+            navigate('#/recipes')
+          }} />
+          : <Library rows={rows} select={(selectedId) => { preference({ selectedId }); navigate('#/') }} close={() => navigate('#/')}
+            edit={(row) => navigate(`#/recipes/${row.id}`)} create={() => navigate('#/recipes/new')}
+            restore={async () => { await persist(dailyRecipe) }}
+            remove={async (row) => {
+              await removeRecipe(row.id)
+              setRows((current) => current.filter((item) => item.id !== row.id))
+              setPrefs((current) => current.selectedId === row.id ? { ...current, selectedId: undefined } : current)
+            }}
+            duplicate={(row) => persist({ ...row.recipe, name: `${row.recipe.name.slice(0, 95)} 복사본` })}
+            preview={(recipe) => { setFileImport(recipe); navigate('#/import') }} />
+        : <BrewView engine={engine} selected={selected} showGuide={prefs.showGuide} setGuide={(showGuide) => preference({ showGuide })}
+          openLibrary={() => navigate('#/recipes')} connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} supportsDot={!!dot} />}
+    <UpdatePrompt engine={engine} brewing={brewing} finished={finished} />
+  </main>
+}

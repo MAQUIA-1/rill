@@ -1,0 +1,128 @@
+import { useMemo, useState, useSyncExternalStore } from 'react'
+import type { BrewEngine } from '../../core/brew/engine'
+import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/recipe'
+import { Icon } from '../../ui/components/Icon'
+import { LiveChart } from '../../ui/graph/LiveChart'
+import { FlowGauge } from '../../ui/graph/FlowGauge'
+import { ConnectionSheet } from '../settings/ConnectionSheet'
+import { BrewReminder } from './BrewReminder'
+
+export function BrewView({ engine, selected, showGuide, setGuide, openLibrary, connect, disconnect, supportsDot }: {
+  engine: BrewEngine
+  selected?: Recipe
+  showGuide: boolean
+  setGuide: (value: boolean) => void
+  openLibrary: () => void
+  connect: (kind: 'mock' | 'dot') => Promise<void>
+  disconnect: () => Promise<void>
+  supportsDot: boolean
+}) {
+  const state = useSyncExternalStore(engine.subscribe, engine.snapshot)
+  const [view, setView] = useState<boolean>()
+  const [connection, setConnection] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const brewing = state.stage === 'brewing'
+  const finished = state.stage === 'finished'
+  const recipe = brewing || finished ? state.recipe : selected
+  const guide = useMemo(() => recipe ? deriveGuide(recipe) : undefined, [recipe])
+  const overview = view ?? finished
+  const meta = useMemo(() => recipe ? describeRecipe(recipe) : undefined, [recipe])
+  const reminders = brewing && showGuide ? guide?.reminders : undefined
+  const driver = engine.currentDriver
+  const stale = !!state.reading && (finished ? !!state.endedWith : state.scale.kind !== 'ready')
+  const reading = state.reading
+  const flow = state.overloaded ? undefined : reading?.flowGps
+  const linkStatus = state.scale.message || {
+    ready: '',
+    unsupported: '',
+    connecting: '저울 연결 중',
+    disconnected: stale ? '연결 끊김 · 마지막 측정값' : brewing ? '연결 끊김' : '',
+    stale: '측정 갱신 지연',
+    error: '저울 연결 오류',
+  }[state.scale.kind]
+  const endStatus = state.endedWith === 'overload' ? '완료 시 저울 과부하'
+    : state.endedWith === 'stale' ? '완료 시 측정 중단 · 마지막 측정값' : ''
+  const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? '저울 과부하' : ''))
+    || (state.zeroShift ? '영점 또는 무게 급변 감지' : state.negative ? '음수 무게 감지' : '')
+  const connectionLabel = state.scale.kind === 'ready' ? `저울 연결 설정 · ${state.scale.name ?? '연결됨'}` : '저울 연결 설정'
+
+  async function connectionAction(action: () => Promise<void>, closeWhenReady: boolean) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      if (closeWhenReady && engine.snapshot().scale.kind === 'ready') setConnection(false)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '저울 조작에 실패했습니다.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function clearSession() {
+    if (!window.confirm('완료한 추출을 지울까요?')) return false
+    engine.reset()
+    setView(undefined)
+    return true
+  }
+
+  function primary() {
+    setError('')
+    if (brewing) {
+      engine.finish()
+      setView(undefined)
+      return
+    }
+    if (finished && !clearSession()) return
+    if (engine.start(selected)) setView(undefined)
+    else if (engine.snapshot().stage === 'idle') setConnection(true)
+  }
+
+  return <section className="brew-screen" aria-label="브루잉">
+    <header className="screen-header">
+      <button type="button" className="recipe-picker" aria-label={`레시피 선택 · ${recipe?.name ?? '자유 추출'}`} disabled={brewing || finished} onClick={openLibrary}>
+        <span>{recipe?.name ?? '자유 추출'}</span><Icon name="chevron" />
+      </button>
+      <button type="button" className="icon-button" aria-label={connectionLabel} title={connectionLabel} onClick={() => setConnection(true)}>
+        <Icon name="bluetooth" />
+        {state.scale.kind === 'ready' && <span className="connection-dot" />}
+      </button>
+    </header>
+    <div className="metrics">
+      <div className={stale ? 'stale' : ''}>
+        <div className="label">무게</div>
+        <div className="weight"><span data-testid="weight">{reading ? reading.sample.weightG.toFixed(1) : '—'}</span><span className="unit">g</span></div>
+      </div>
+      <div className={stale ? 'stale' : ''}>
+        <div className="flow-reading">
+          <span className="label">유량</span><div className="flow-value"><span>{flow === undefined ? '—' : flow.toFixed(1)}</span><span className="unit">g/s</span></div>
+        </div>
+        <FlowGauge engine={engine} guide={showGuide ? guide : undefined} />
+      </div>
+    </div>
+    {status && <p className="brew-status" role="status">{status}</p>}
+    <LiveChart engine={engine} guide={guide} showGuide={showGuide} overview={overview} />
+    {reminders?.length ? <BrewReminder engine={engine} reminders={reminders} meta={meta} />
+      : <div className="brew-meta">{meta}</div>}
+    <div className="brew-actions">
+      {finished
+        ? <button className="icon-button" type="button" aria-label="세션 초기화" title="세션 초기화" onClick={clearSession}><Icon name="reset" /></button>
+        : <button className="icon-button" type="button" aria-label="저울 영점 조정" title="저울 영점 조정"
+          disabled={state.stage !== 'ready' || state.tarePending || state.overloaded || !driver?.capabilities.tare}
+          onClick={() => { setError(''); void engine.tare().catch((cause: Error) => setError(cause.message)) }}><Icon name="tare" /></button>}
+      <button className="primary brew-primary" type="button" aria-label={brewing ? '추출 완료' : finished ? '새 추출' : '추출 시작'}
+        title={brewing ? '추출 완료' : finished ? '새 추출' : '추출 시작'}
+        disabled={state.tarePending || (!brewing && !finished && state.overloaded)} onClick={primary}>
+        <Icon name={brewing ? 'finish' : 'play'} />
+      </button>
+      <button className="icon-button" type="button" aria-label="전체 보기" title={overview ? '라이브 보기' : '전체 보기'} aria-pressed={overview} onClick={() => setView(!overview)}>
+        <Icon name={overview ? 'live' : 'overview'} />
+      </button>
+    </div>
+    {connection && <ConnectionSheet status={error ? { ...state.scale, message: error } : state.scale} current={driver?.id} busy={busy} showGuide={showGuide}
+      hasRecipe={!!recipe} supportsDot={supportsDot} brewing={brewing} close={() => setConnection(false)} toggleGuide={setGuide}
+      choose={(kind) => void connectionAction(() => connect(kind), true)}
+      disconnect={() => void connectionAction(disconnect, false)} />}
+  </section>
+}

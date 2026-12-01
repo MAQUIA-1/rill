@@ -1,0 +1,230 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import fixture from './fixtures/timemore-synthetic.json'
+import { BrewEngine } from '../src/core/brew/engine'
+import { MockDriver, mockWeightAt } from '../src/core/scale/drivers/mock'
+import { channel, type ScaleDriver, type ScaleSample, type ScaleStatus } from '../src/core/scale/types'
+import { crc16, encodeFrame, FrameStream, measurement } from '../src/core/scale/protocols/timemore/codec'
+import { dailyRecipe, deriveGuide, guideTimelineEnd, recipeSchema } from '../src/core/recipe/recipe'
+import { FILE_LIMIT, parseRecipeJSON, readRecipeFragment, recipeLink, serializeRecipe } from '../src/core/recipe/share'
+import { plot, projectX, samplePath, viewport } from '../src/ui/graph/projection'
+
+const bytes = (hex: string) => Uint8Array.from(hex.split(' '), (byte) => Number.parseInt(byte, 16))
+const view = (hex: string) => new DataView(bytes(hex).buffer)
+
+describe('TIMEMORE codec with synthetic vectors', () => {
+  it('uses the documented header, signed values and big-endian fields', () => {
+    const stream = new FrameStream('reflected')
+    const data = stream.push(view(fixture.negativeMeasurement))
+    expect(measurement(data[0])).toEqual({ rawWeight: -123, rawFlow: -15, timerSec: 52, overload: false })
+    expect(encodeFrame(3, 13, 'reflected')).toEqual(bytes(fixture.tareRequest))
+    expect(stream.push(view(fixture.tareSuccess))[0].payload).toEqual(new Uint8Array([1]))
+    expect(crc16(new TextEncoder().encode('123456789'), 'reflected')).toBe(0x4b37)
+    expect(crc16(new TextEncoder().encode('123456789'), 'msb')).toBe(0xaee7)
+  })
+
+  it('handles byte offsets, fragmented and joined frames, CRC and length rejection', () => {
+    const stream = new FrameStream('reflected')
+    const frame = bytes(fixture.negativeMeasurement)
+    const ack = bytes(fixture.tareSuccess)
+    const packet = new Uint8Array(3 + frame.length * 2 + ack.length + 3)
+    packet.set(frame, 3)
+    packet[9] ^= 1
+    packet.set(frame, 3 + frame.length)
+    packet.set(ack, 3 + frame.length * 2)
+    expect(stream.push(new DataView(packet.buffer, 3, frame.length + 4))).toEqual([])
+    const output = stream.push(new DataView(packet.buffer, 3 + frame.length + 4, frame.length - 4 + ack.length))
+    expect(output.map((f) => f.command)).toEqual([1, 13])
+    expect(stream.push(view('a5 5a 01 01 ff ff 00 00'))).toEqual([])
+    expect(measurement(stream.push(new DataView(encodeFrame(1, 1, 'reflected', new Uint8Array(8)).buffer))[0])).toBeUndefined()
+  })
+})
+
+function driver() {
+  const samples = channel<ScaleSample>()
+  const status = channel<ScaleStatus>()
+  const adapter: ScaleDriver = {
+    id: 'fixtures',
+    capabilities: { tare: true, flow: false, timer: false, battery: false },
+    async connect() { status.emit({ kind: 'ready' }) },
+    async disconnect() { status.emit({ kind: 'disconnected' }) },
+    async tare() {},
+    subscribe: samples.subscribe,
+    subscribeStatus: status.subscribe,
+  }
+  return {
+    adapter,
+    add: (receivedAtMs: number, weightG: number, overload = false, flowGps?: number) =>
+      samples.emit({ receivedAtMs, weightG, flowGps, overload }),
+  }
+}
+
+afterEach(() => vi.useRealTimers())
+
+describe('brew engine', () => {
+  it('uses a monotonic app clock, exact samples and a fixed recipe until a manual finish', async () => {
+    vi.useFakeTimers()
+    let now = 200
+    const engine = new BrewEngine(() => now)
+    const replay = driver()
+    expect(engine.start(dailyRecipe)).toBe(false)
+    await engine.useDriver(replay.adapter)
+    expect(engine.snapshot().stage).toBe('idle')
+    replay.add(170, 0)
+    const plan = structuredClone(dailyRecipe)
+    expect(engine.start(plan)).toBe(true)
+    plan.stages[0] = { type: 'step', waterG: 60, pourSec: 8, waitSec: 32 }
+    replay.add(250, 0.25)
+    replay.add(390, 0.95)
+    replay.add(510, 1.55)
+    expect(engine.snapshot().reading?.flowGps).toBeCloseTo(5)
+    expect(engine.snapshot().recipe?.stages[0]).toMatchObject({ waterG: 40 })
+    expect(engine.samples.map((point) => point.elapsedSec)).toEqual([0.05, 0.19, 0.31])
+    expect(engine.samples[1].sample.weightG).toBe(0.95)
+    expect(Object.isFrozen(engine.samples[1].sample)).toBe(true)
+    now = 200500
+    vi.advanceTimersByTime(500)
+    expect(engine.snapshot().scale.kind).toBe('stale')
+    expect(engine.snapshot().stage).toBe('brewing')
+    expect(engine.elapsed()).toBe(200.3)
+    engine.finish()
+    now += 10000
+    expect(engine.elapsed()).toBe(200.3)
+    expect(engine.snapshot()).toMatchObject({ stage: 'finished', endedWith: 'stale' })
+    engine.reset()
+    expect(engine.samples).toEqual([])
+    engine.dispose()
+  })
+
+  it('preserves overload/negative samples and marks gaps, zero shifts and disconnections', async () => {
+    vi.useFakeTimers()
+    const engine = new BrewEngine(() => 0)
+    const replay = driver()
+    await engine.useDriver(replay.adapter)
+    replay.add(0, 0)
+    engine.start()
+    replay.add(100, 40)
+    replay.add(190, 0)
+    replay.add(400, -2, false, -1.5)
+    expect(engine.snapshot()).toMatchObject({ negative: true, zeroShift: true, reading: { flowGps: -1.5 } })
+    replay.add(490, -3000, true)
+    replay.add(580, -1)
+    replay.add(1200, 10)
+    await replay.adapter.disconnect()
+    expect(engine.snapshot().reading?.sample.weightG).toBe(10)
+    await replay.adapter.connect()
+    replay.add(1400, 12)
+    expect(engine.samples.map((point) => point.breakBefore)).toEqual([true, true, false, false, true, true, true])
+    expect(engine.samples[3].sample.overload).toBe(true)
+    expect(engine.limits).toEqual({ min: -2, max: 40 })
+    expect(engine.snapshot().stage).toBe('brewing')
+    expect(samplePath(engine.samples, viewport(1.4, 160, 1), 1.4, (g) => g).split('M')).toHaveLength(6)
+    engine.dispose()
+  })
+
+  it('runs and tares the 10 Hz Mock independently of browser rendering', async () => {
+    vi.useFakeTimers()
+    const clock = () => Date.now()
+    const engine = new BrewEngine(clock)
+    const mock = new MockDriver(clock)
+    await engine.useDriver(mock)
+    await engine.tare()
+    expect(engine.start()).toBe(true)
+    vi.advanceTimersByTime(170000)
+    expect(engine.samples).toHaveLength(1700)
+    expect(engine.snapshot().reading?.sample.weightG).toBeCloseTo(239.7)
+    expect(engine.snapshot().stage).toBe('brewing')
+    expect(mockWeightAt(30)).toBeCloseTo(41.4)
+    expect(mockWeightAt(72)).toBeCloseTo(140.5)
+    engine.finish()
+    engine.reset()
+    await engine.tare()
+    expect(engine.snapshot().reading?.sample.weightG).toBe(0)
+    engine.dispose()
+  })
+})
+
+describe('recipe and viewport', () => {
+  it('derives exact guide points, phases and centered 53 s live coordinates', () => {
+    const guide = deriveGuide(dailyRecipe)
+    expect(guide.pours).toEqual([{ sec: 8, weightG: 40 }, { sec: 60, weightG: 140 }, { sec: 100, weightG: 240 }])
+    expect(guide.phases.map(({ start, flowGps }) => [start, flowGps])).toEqual([[0, 5], [8, 0], [40, 5], [60, 0], [80, 5], [100, 0]])
+    expect(guide.duration).toBe(160)
+    expect(guide.totalG / dailyRecipe.doseG).toBe(16)
+    expect(viewport(52, guide.duration, 0)).toEqual({ leftSec: 25.5, span: 53 })
+    expect(projectX(viewport(52, guide.duration, 0), 52)).toBe((plot.left + plot.right) / 2)
+    expect(viewport(180, guide.duration, 1)).toEqual({ leftSec: 0, span: 180 })
+  })
+
+  it('converts v1 and v2 special stages without changing the guide timing', () => {
+    const v1 = { version: 1, name: '기존 레시피', doseG: 15, stages: [
+      { type: 'bloom', waterG: 40, pourSec: 8, waitSec: 32 },
+      { type: 'pour', waterG: 100, pourSec: 20, waitSec: 0 },
+    ], drawdownGuideSec: 60 }
+    const { drawdownGuideSec, ...legacy } = v1
+    const v2 = { ...legacy, version: 2, stages: [...legacy.stages, { type: 'drawdown', name: '마지막 배수', waitSec: drawdownGuideSec }] }
+    for (const oldRecipe of [v1, v2]) {
+      const token = Buffer.from(JSON.stringify(oldRecipe)).toString('base64url')
+      const recipe = readRecipeFragment(`#recipe=v${oldRecipe.version}.${token}`)
+      expect(recipe).toEqual(parseRecipeJSON(JSON.stringify(oldRecipe)))
+      expect(recipe.version).toBe(3)
+      const name = oldRecipe.version === 1 ? '배수' : '마지막 배수'
+      expect(recipe.stages.at(-1)).toEqual({ type: 'step', name, waterG: 0, pourSec: 0, waitSec: 60 })
+      expect(deriveGuide(recipe).phases.at(-1)).toMatchObject({ start: 60, end: 120, flowGps: 0, label: name })
+      expect(() => readRecipeFragment(`#recipe=v3.${token}`)).toThrow()
+    }
+  })
+
+  it('places reminders at cumulative step boundaries without affecting time, weight or phases', () => {
+    const sequence = [
+      { type: 'reminder', text: '준비하세요' },
+      { type: 'step', name: '대기 먼저', waterG: 0, pourSec: 0, waitSec: 5 },
+      { type: 'step', name: '첫 물줄기', waterG: 40, pourSec: 8, waitSec: 2 },
+      { type: 'reminder', text: '드리퍼를 돌리세요' },
+      { type: 'step', name: '이어서', waterG: 100, pourSec: 20, waitSec: 30 },
+    ] as const
+    const recipe = recipeSchema.parse({ ...dailyRecipe, stages: sequence })
+    const guide = deriveGuide(recipe)
+    expect(guide.totalG).toBe(140)
+    expect(guide.duration).toBe(65)
+    expect(guide.reminders).toEqual([{ sec: 0, text: '준비하세요' }, { sec: 15, text: '드리퍼를 돌리세요' }])
+    expect(guide.phases.map(({ label }) => label)).toEqual(['대기 먼저', '첫 물줄기', '대기', '이어서', '대기'])
+    expect(deriveGuide({ stages: recipe.stages.filter((stage) => stage.type === 'step') })).toEqual({ ...guide, reminders: [] })
+    expect(readRecipeFragment(new URL(recipeLink('https://example.test/', recipe)!).hash)).toEqual(recipe)
+    expect(recipeSchema.safeParse({ ...recipe, stages: [{ ...sequence[2], pourSec: 0 }] }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, stages: [{ ...sequence[2], waterG: 0 }, sequence[4]] }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, stages: [{ type: 'reminder', text: '' }, sequence[4]] }).success).toBe(false)
+  })
+
+  it('sorts manually timed reminders independently of row order without extending extraction', () => {
+    const recipe = recipeSchema.parse({ ...dailyRecipe, stages: [
+      { type: 'reminder', text: '나중에', atSec: 190 },
+      ...dailyRecipe.stages,
+      { type: 'reminder', text: '처음에', atSec: 0 },
+      { type: 'reminder', text: '자동' },
+      { type: 'reminder', text: '중간에', atSec: 25.5 },
+    ] })
+    const guide = deriveGuide(recipe)
+    expect(guide.reminders.map((item) => item.sec)).toEqual([0, 25.5, 160, 190])
+    expect(guide.duration).toBe(160)
+    expect(guide.totalG).toBe(240)
+    expect(guideTimelineEnd(guide)).toBe(190)
+    expect(parseRecipeJSON(serializeRecipe(recipe))).toEqual(recipe)
+    expect(recipeSchema.safeParse({ ...recipe, stages: [...recipe.stages, { type: 'reminder', text: '잘못된 시각', atSec: -1 }] }).success).toBe(false)
+  })
+
+  it('round-trips Korean text and rejects invalid imports without mutating the source', () => {
+    const recipe = { ...dailyRecipe, name: '한 잔', notes: '뜨거운 물과 🫖' }
+    const url = recipeLink('https://example.test/rill/#/recipes', recipe)!
+    expect(url.startsWith('https://example.test/rill/#recipe=v3.')).toBe(true)
+    expect(readRecipeFragment(new URL(url).hash)).toEqual(recipe)
+    expect(parseRecipeJSON(serializeRecipe(recipe))).toEqual(recipe)
+    expect(recipeLink('https://example.test/rill/', { ...recipe, notes: '물'.repeat(1500) })).toBeUndefined()
+    expect(() => readRecipeFragment('#recipe=v1.invalid+')).toThrow()
+    expect(() => readRecipeFragment('#recipe=v4.e30')).toThrow()
+    expect(() => parseRecipeJSON('x'.repeat(FILE_LIMIT + 1))).toThrow()
+    expect(recipeSchema.safeParse({ ...recipe, stages: [{ type: 'step', waterG: 0, pourSec: 0, waitSec: 15 }] }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, temperatureC: 101 }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, doseG: Infinity }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, localId: 'private' }).success).toBe(false)
+  })
+})

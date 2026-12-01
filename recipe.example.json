@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "name": "Daily brew",
+  "doseG": 15,
+  "temperatureC": 93,
+  "dripper": "V60 02",
+  "filter": "Cafec Abaca",
+  "water": "정수기 물",
+  "stages": [
+    { "type": "step", "name": "블룸", "waterG": 40, "pourSec": 8, "waitSec": 32 },
+    { "type": "step", "name": "P1", "waterG": 100, "pourSec": 20, "waitSec": 20 },
+    { "type": "step", "name": "P2", "waterG": 100, "pourSec": 20, "waitSec": 0 },
+    { "type": "step", "name": "배수", "waterG": 0, "pourSec": 0, "waitSec": 60 }
+  ]
+}

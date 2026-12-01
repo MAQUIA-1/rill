@@ -1,0 +1,26 @@
+# Dependencies and build output
+/node_modules/
+/dist/
+
+# Local environment and tool configuration
+/.env
+/.env.local
+/.env.*.local
+/.agents/
+/.codex/
+/.aws/
+/.playwright/
+.DS_Store
+
+# Browser test output
+/test-results/
+/playwright-report/
+/.playwright-cli/
+
+# Internal working documents and design sources
+/AGENTS.md
+/PROJECT_SPEC.md
+/docs/verification.md
+/DESIGN_PROTOTYPE.html
+/DESIGN_PREVIEW.png
+/icon_example.png

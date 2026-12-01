@@ -1,0 +1,6 @@
+{
+  "source": "Synthetic protocol vectors. No hardware capture.",
+  "negativeMeasurement": "a5 5a 01 01 00 09 ff ff ff 85 ff f1 00 34 00 b1 7a",
+  "tareRequest": "a5 5a 03 0d 00 00 64 d1",
+  "tareSuccess": "a5 5a 03 0d 00 01 01 0c 64"
+}
