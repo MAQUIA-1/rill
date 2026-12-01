@@ -72,12 +72,12 @@ describe('brew engine', () => {
     replay.add(170, 0)
     const plan = structuredClone(dailyRecipe)
     expect(engine.start(plan)).toBe(true)
-    plan.stages[0] = { type: 'step', waterG: 60, pourSec: 8, waitSec: 32 }
+    plan.profile[0] = { type: 'step', waterG: 60, pourSec: 8, waitSec: 32 }
     replay.add(250, 0.25)
     replay.add(390, 0.95)
     replay.add(510, 1.55)
     expect(engine.snapshot().reading?.flowGps).toBeCloseTo(5)
-    expect(engine.snapshot().recipe?.stages[0]).toMatchObject({ waterG: 40 })
+    expect(engine.snapshot().recipe?.profile[0]).toMatchObject({ waterG: 40 })
     expect(engine.samples.map((point) => point.elapsedSec)).toEqual([0.05, 0.19, 0.31])
     expect(engine.samples[1].sample.weightG).toBe(0.95)
     expect(Object.isFrozen(engine.samples[1].sample)).toBe(true)
@@ -241,7 +241,7 @@ describe('recipe and viewport', () => {
   })
 
   it('scales the live view around nearby weights and preserves the full range in overview', () => {
-    const guide = deriveGuide({ stages: [
+    const guide = deriveGuide({ profile: [
       { type: 'step', waterG: 40, pourSec: 8, waitSec: 32 },
       { type: 'step', waterG: 960, pourSec: 20, waitSec: 0 },
     ] })
@@ -266,23 +266,17 @@ describe('recipe and viewport', () => {
     expect(liveWeightRange(points.slice(2), viewport(71, guide.duration, 0), undefined, { min: 160, max: 280 })).toEqual({ min: 160, max: 280 })
   })
 
-  it('converts v1 and v2 special stages without changing the guide timing', () => {
-    const v1 = { version: 1, name: '기존 레시피', doseG: 15, stages: [
-      { type: 'bloom', waterG: 40, pourSec: 8, waitSec: 32 },
-      { type: 'pour', waterG: 100, pourSec: 20, waitSec: 0 },
-    ], drawdownGuideSec: 60 }
-    const { drawdownGuideSec, ...legacy } = v1
-    const v2 = { ...legacy, version: 2, stages: [...legacy.stages, { type: 'drawdown', name: '마지막 배수', waitSec: drawdownGuideSec }] }
-    for (const oldRecipe of [v1, v2]) {
-      const token = Buffer.from(JSON.stringify(oldRecipe)).toString('base64url')
-      const recipe = readRecipeFragment(`#recipe=v${oldRecipe.version}.${token}`)
-      expect(recipe).toEqual(parseRecipeJSON(JSON.stringify(oldRecipe)))
-      expect(recipe.version).toBe(3)
-      const name = oldRecipe.version === 1 ? '배수' : '마지막 배수'
-      expect(recipe.stages.at(-1)).toEqual({ type: 'step', name, waterG: 0, pourSec: 0, waitSec: 60 })
-      expect(deriveGuide(recipe).phases.at(-1)).toMatchObject({ start: 60, end: 120, flowGps: 0, label: name })
-      expect(() => readRecipeFragment(`#recipe=v3.${token}`)).toThrow()
+  it('accepts only the current recipe format for JSON imports and share links', () => {
+    const oldRecipe = {
+      version: 3, name: '이전 레시피', doseG: 15, temperatureC: 93, grind: '22클릭',
+      stages: [{ type: 'step', name: '블룸', waterG: 40, pourSec: 8, waitSec: 32 }],
     }
+    const json = JSON.stringify(oldRecipe)
+    const token = Buffer.from(json).toString('base64url')
+    expect(() => parseRecipeJSON(json)).toThrow()
+    expect(() => readRecipeFragment(`#recipe=v3.${token}`)).toThrow()
+    expect(() => readRecipeFragment(`#recipe=v4.${token}`)).toThrow()
+    expect(recipeSchema.safeParse({ ...dailyRecipe, grind: '22클릭' }).success).toBe(false)
   })
 
   it('places reminders at cumulative step boundaries without affecting time, weight or phases', () => {
@@ -293,23 +287,23 @@ describe('recipe and viewport', () => {
       { type: 'reminder', text: '드리퍼를 돌리세요' },
       { type: 'step', name: '이어서', waterG: 100, pourSec: 20, waitSec: 30 },
     ] as const
-    const recipe = recipeSchema.parse({ ...dailyRecipe, stages: sequence })
+    const recipe = recipeSchema.parse({ ...dailyRecipe, profile: sequence })
     const guide = deriveGuide(recipe)
     expect(guide.totalG).toBe(140)
     expect(guide.duration).toBe(65)
     expect(guide.reminders).toEqual([{ sec: 0, text: '준비하세요' }, { sec: 15, text: '드리퍼를 돌리세요' }])
     expect(guide.phases.map(({ label }) => label)).toEqual(['대기 먼저', '첫 물줄기', '대기', '이어서', '대기'])
-    expect(deriveGuide({ stages: recipe.stages.filter((stage) => stage.type === 'step') })).toEqual({ ...guide, reminders: [] })
+    expect(deriveGuide({ profile: recipe.profile.filter((stage) => stage.type === 'step') })).toEqual({ ...guide, reminders: [] })
     expect(readRecipeFragment(new URL(recipeLink('https://example.test/', recipe)!).hash)).toEqual(recipe)
-    expect(recipeSchema.safeParse({ ...recipe, stages: [{ ...sequence[2], pourSec: 0 }] }).success).toBe(false)
-    expect(recipeSchema.safeParse({ ...recipe, stages: [{ ...sequence[2], waterG: 0 }, sequence[4]] }).success).toBe(false)
-    expect(recipeSchema.safeParse({ ...recipe, stages: [{ type: 'reminder', text: '' }, sequence[4]] }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, profile: [{ ...sequence[2], pourSec: 0 }] }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, profile: [{ ...sequence[2], waterG: 0 }, sequence[4]] }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, profile: [{ type: 'reminder', text: '' }, sequence[4]] }).success).toBe(false)
   })
 
   it('sorts manually timed reminders independently of row order without extending extraction', () => {
-    const recipe = recipeSchema.parse({ ...dailyRecipe, stages: [
+    const recipe = recipeSchema.parse({ ...dailyRecipe, profile: [
       { type: 'reminder', text: '나중에', atSec: 190 },
-      ...dailyRecipe.stages,
+      ...dailyRecipe.profile,
       { type: 'reminder', text: '처음에', atSec: 0 },
       { type: 'reminder', text: '자동' },
       { type: 'reminder', text: '중간에', atSec: 25.5 },
@@ -320,21 +314,21 @@ describe('recipe and viewport', () => {
     expect(guide.totalG).toBe(240)
     expect(guideTimelineEnd(guide)).toBe(190)
     expect(parseRecipeJSON(serializeRecipe(recipe))).toEqual(recipe)
-    expect(recipeSchema.safeParse({ ...recipe, stages: [...recipe.stages, { type: 'reminder', text: '잘못된 시각', atSec: -1 }] }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, profile: [...recipe.profile, { type: 'reminder', text: '잘못된 시각', atSec: -1 }] }).success).toBe(false)
   })
 
   it('round-trips Korean text and rejects invalid imports without mutating the source', () => {
-    const recipe = { ...dailyRecipe, name: '한 잔', notes: '뜨거운 물과 🫖' }
+    const recipe = { ...dailyRecipe, name: '한 잔', prepNote: '뜨거운 물과 🫖' }
     const url = recipeLink('https://example.test/rill/#/recipes', recipe)!
-    expect(url.startsWith('https://example.test/rill/#recipe=v3.')).toBe(true)
+    expect(url.startsWith('https://example.test/rill/#recipe=v4.')).toBe(true)
     expect(readRecipeFragment(new URL(url).hash)).toEqual(recipe)
     expect(parseRecipeJSON(serializeRecipe(recipe))).toEqual(recipe)
-    expect(recipeLink('https://example.test/rill/', { ...recipe, notes: '물'.repeat(1500) })).toBeUndefined()
-    expect(() => readRecipeFragment('#recipe=v1.invalid+')).toThrow()
-    expect(() => readRecipeFragment('#recipe=v4.e30')).toThrow()
+    expect(recipeLink('https://example.test/rill/', { ...recipe, prepNote: '물'.repeat(1500) })).toBeUndefined()
+    expect(() => readRecipeFragment('#recipe=v4.invalid+')).toThrow()
+    expect(() => readRecipeFragment('#recipe=v5.e30')).toThrow()
     expect(() => parseRecipeJSON('x'.repeat(FILE_LIMIT + 1))).toThrow()
-    expect(recipeSchema.safeParse({ ...recipe, stages: [{ type: 'step', waterG: 0, pourSec: 0, waitSec: 15 }] }).success).toBe(false)
-    expect(recipeSchema.safeParse({ ...recipe, temperatureC: 101 }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, profile: [{ type: 'step', waterG: 0, pourSec: 0, waitSec: 15 }] }).success).toBe(false)
+    expect(recipeSchema.safeParse({ ...recipe, waterTempC: 101 }).success).toBe(false)
     expect(recipeSchema.safeParse({ ...recipe, doseG: Infinity }).success).toBe(false)
     expect(recipeSchema.safeParse({ ...recipe, localId: 'private' }).success).toBe(false)
   })

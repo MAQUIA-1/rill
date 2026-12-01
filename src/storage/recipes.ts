@@ -1,15 +1,37 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { dailyRecipe, recipeSchema, storedRecipeSchema, type Recipe } from '../core/recipe/recipe'
+import { z } from 'zod'
+import { dailyRecipe, RECIPE_VERSION, recipeSchema, type Recipe } from '../core/recipe/recipe'
 
 export type RecipeRow = { id: string; createdAt: number; updatedAt: number; recipe: Recipe }
 type StoredRecipeRow = Omit<RecipeRow, 'recipe'> & { recipe: unknown }
 export type Preferences = { id: 'app'; selectedId?: string; showGuide: boolean; detectPour?: boolean }
+
+const previousRecipe = z.object({
+  version: z.literal(3), name: z.string(), doseG: z.number(), temperatureC: z.number().optional(), stages: z.array(z.unknown()),
+  grind: z.string().optional(), dripper: z.string().optional(), filter: z.string().optional(), water: z.string().optional(), notes: z.string().optional(),
+})
+
+function upgradeRecipe(value: unknown): Recipe {
+  const { name, doseG, temperatureC, stages, grind, dripper, filter, water, notes } = previousRecipe.parse(value)
+  const preparation = [
+    grind && `분쇄도: ${grind}`, dripper && `드리퍼: ${dripper}`,
+    filter && `필터: ${filter}`, water && `사용한 물: ${water}`,
+  ].filter(Boolean).join('\n')
+  return recipeSchema.parse({
+    version: RECIPE_VERSION, name, doseG, waterTempC: temperatureC, profile: stages,
+    prepNote: [preparation, notes].filter(Boolean).join('\n\n') || undefined,
+  })
+}
+
 class RillDatabase extends Dexie {
   recipes!: EntityTable<StoredRecipeRow, 'id'>
   preferences!: EntityTable<Preferences, 'id'>
   constructor() {
     super('rill')
     this.version(1).stores({ recipes: 'id,updatedAt', preferences: 'id' })
+    this.version(2).upgrade((transaction) => transaction.table<StoredRecipeRow>('recipes').toCollection().modify((row) => {
+      row.recipe = upgradeRecipe(row.recipe)
+    }))
   }
 }
 const db = new RillDatabase()
@@ -25,7 +47,7 @@ export async function loadLibrary() {
       await db.preferences.add(preferences)
     }
     const stored = await db.recipes.orderBy('updatedAt').reverse().toArray()
-    const rows = stored.map((row) => ({ ...row, recipe: storedRecipeSchema.parse(row.recipe) }))
+    const rows = stored.map((row) => ({ ...row, recipe: recipeSchema.parse(row.recipe) }))
     return { rows, preferences }
   })
 }

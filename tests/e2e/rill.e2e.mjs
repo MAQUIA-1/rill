@@ -69,7 +69,7 @@ async function waitText(locator, expected) {
 }
 
 function recipeFragment(recipe) {
-  return '#recipe=v1.' + Buffer.from(JSON.stringify(recipe)).toString('base64url')
+  return `#recipe=v${recipe.version}.` + Buffer.from(JSON.stringify(recipe)).toString('base64url')
 }
 
 test('mobile Mock brew, guide toggle, 53-second live window and manual completion', async (t) => {
@@ -316,37 +316,79 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await page.getByRole('button', { name: 'Daily brew 메뉴' }).click()
   await page.getByRole('button', { name: '편집', exact: true }).click()
   await page.getByLabel('레시피 이름').fill('아침 레시피')
-  await page.getByLabel('원두 · g').fill('')
+  const profile = page.getByRole('region', { name: '추출 프로파일' })
+  const dose = page.getByLabel('원두량 · g')
+  await dose.fill('')
   await page.getByRole('button', { name: '저장' }).click()
   await page.getByRole('alert').getByText('표시된 입력값을 확인하세요.').waitFor()
-  await page.getByLabel('원두 · g').fill('20')
-  await waitText(page.getByLabel('브루잉 비율'), '1:12')
-  await page.getByRole('button', { name: 'P1 단계 옵션' }).click()
+  await dose.fill('20')
+  const ratio = profile.getByLabel('브루잉 비율')
+  const total = profile.getByLabel('총 물량')
+  await waitText(ratio, '1:12')
+  const firstPourWater = profile.getByLabel('P1 물 (g)')
+  await firstPourWater.fill('110')
+  await waitText(total, '250 g')
+  await waitText(ratio, '1:12.5')
+  await firstPourWater.fill('100')
+  await page.getByRole('button', { name: 'P1 단계 설정' }).click()
   await page.getByLabel('참고 유량 · g/s').fill('4')
   await page.getByRole('button', { name: '유량 적용' }).click()
   assert.equal(await page.getByLabel('P1 붓기 (초)').inputValue(), '25')
   assert.equal(await page.getByLabel('P1 물 (g)').inputValue(), '100')
-  await page.getByRole('button', { name: 'P1 단계 옵션' }).click()
+  const firstGrip = page.getByRole('button', { name: 'P1 단계 순서 이동' })
+  const secondGrip = page.getByRole('button', { name: 'P2 단계 순서 이동' })
+  await secondGrip.scrollIntoViewIfNeeded()
+  await firstGrip.scrollIntoViewIfNeeded()
+  const from = await firstGrip.boundingBox()
+  const to = await secondGrip.boundingBox()
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height * .75, { steps: 6 })
+  await page.locator('[data-drop="after"]').waitFor()
+  await page.mouse.up()
+  assert.deepEqual(await page.locator('.stage-name').allTextContents(), ['블룸', 'P2', 'P1', '배수'])
+  await firstGrip.press('ArrowUp')
+  assert.deepEqual(await page.locator('.stage-name').allTextContents(), ['블룸', 'P1', 'P2', '배수'])
+  await page.getByRole('button', { name: 'P1 단계 설정' }).click()
+  await page.getByRole('dialog', { name: '단계 설정', exact: true }).waitFor()
   await page.getByRole('button', { name: '아래로 이동' }).click()
   assert.deepEqual(await page.locator('.stage-name').allTextContents(), ['블룸', 'P2', 'P1', '배수'])
   assert.equal(await page.getByLabel('P1 붓기 (초)').inputValue(), '25')
-  await page.getByRole('button', { name: '블룸 단계 옵션' }).click()
-  await page.getByLabel('단계 이름').fill('뜸 들이기')
+  await page.getByRole('button', { name: '블룸 단계 설정' }).click()
+  const stageName = page.getByLabel('단계 이름')
+  await stageName.clear()
+  await stageName.pressSequentially('a'.repeat(40))
+  assert.equal(await stageName.inputValue(), 'a'.repeat(32))
   await page.getByRole('button', { name: '닫기' }).click()
-  await page.getByRole('button', { name: '배수 단계 옵션' }).click()
+  const longStage = page.getByRole('button', { name: `${'a'.repeat(32)} 단계 설정` })
+  assert.equal(await longStage.locator('span').evaluate((label) => label.scrollWidth > label.clientWidth), true)
+  await longStage.click()
+  await stageName.fill('뜸 들이기')
+  await page.getByRole('button', { name: '닫기' }).click()
+  await page.getByRole('button', { name: '배수 단계 설정' }).click()
   await page.getByLabel('단계 이름').fill('물 빠짐')
   assert.equal(await page.getByLabel('참고 유량 · g/s').count(), 0)
   await page.getByRole('button', { name: '닫기' }).click()
   assert.equal(await page.getByLabel('물 빠짐 물 (g)').inputValue(), '0')
   assert.equal(await page.getByLabel('물 빠짐 붓기 (초)').inputValue(), '0')
   await page.getByLabel('물 빠짐 대기 (초)').fill('45')
-  await page.getByRole('button', { name: '뜸 들이기 단계 옵션' }).click()
+  await page.getByRole('button', { name: '뜸 들이기 단계 설정' }).click()
   await page.getByRole('button', { name: '아래에 리마인더 추가' }).click()
   const reminderText = '드리퍼를 가볍게 돌려서 커피층을 고르게 정리하세요.'
-  await page.getByLabel('리마인더 내용').fill(reminderText)
-  await page.getByLabel('리마인더 시각 (추출 시작 기준 초)').fill('25')
+  const reminderContent = page.getByLabel('리마인더 내용')
+  const reminderTime = page.getByLabel('리마인더 시각 (추출 시작 기준 초)')
+  const reminderPreview = page.locator('.reminder-text-preview')
+  const compactHeight = (await reminderContent.boundingBox()).height
+  await reminderContent.fill(reminderText)
+  assert.ok((await reminderContent.boundingBox()).height > compactHeight)
+  assert.equal(await reminderPreview.isVisible(), false)
+  await reminderTime.fill('25')
+  const compactReminder = await reminderContent.boundingBox()
+  assert.equal(compactReminder.height, compactHeight)
+  assert.equal(compactReminder.y, (await reminderTime.boundingBox()).y)
+  assert.equal(await reminderPreview.isVisible(), true)
   assert.deepEqual(await page.locator('.stage-name').allTextContents(), ['뜸 들이기', '리마인더', 'P2', 'P1', '물 빠짐'])
-  await page.getByLabel('메모').fill('분쇄도를 다시 확인')
+  await page.getByRole('textbox', { name: '준비 메모', exact: true }).fill('분쇄도를 다시 확인')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
   if (process.env.RILL_SCREENSHOTS) await page.screenshot({ path: '/tmp/rill-editor.png', fullPage: true })
   await page.getByRole('button', { name: '저장' }).click()
@@ -354,9 +396,10 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await page.reload()
   await page.getByRole('button', { name: '아침 레시피 메뉴' }).click()
   await page.getByRole('button', { name: '편집', exact: true }).click()
-  await page.getByRole('button', { name: '뜸 들이기 단계 옵션' }).waitFor()
+  await page.getByRole('button', { name: '뜸 들이기 단계 설정' }).waitFor()
   assert.equal(await page.getByLabel('물 빠짐 대기 (초)').inputValue(), '45')
-  assert.equal(await page.getByLabel('리마인더 시각 (추출 시작 기준 초)').inputValue(), '25')
+  assert.equal(await reminderTime.inputValue(), '25')
+  assert.equal(await reminderContent.inputValue(), reminderText)
   await page.getByRole('button', { name: '레시피 목록으로 돌아가기' }).click()
   await page.getByRole('button', { name: /아침 레시피.*20 g/ }).click()
   await page.getByRole('button', { name: '레시피 선택 · 아침 레시피' }).waitFor()
@@ -396,6 +439,47 @@ test('recipe deletion uses an in-app confirmation and supports Escape', async (t
   assert.equal(await menuButton.count(), 0)
 })
 
+test('upgrades saved v3 recipes to the current editor fields without losing preparation details', async (t) => {
+  const ctx = await context(t)
+  const page = await ctx.newPage()
+  const recipe = {
+    version: 3, name: '기존 한 잔', doseG: 18, temperatureC: 94,
+    grind: '가'.repeat(120), dripper: '나'.repeat(120), filter: '다'.repeat(120), water: '라'.repeat(120), notes: '마'.repeat(4000),
+    stages: [{ type: 'step', name: '첫 붓기', waterG: 270, pourSec: 48, waitSec: 0 }],
+  }
+  await page.goto(base + 'missing')
+  await page.evaluate(async (recipe) => {
+    const open = indexedDB.open('rill', 10)
+    open.onupgradeneeded = () => {
+      const db = open.result
+      db.createObjectStore('recipes', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt')
+      db.createObjectStore('preferences', { keyPath: 'id' })
+    }
+    const db = await new Promise((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const store = db.transaction(['recipes', 'preferences'], 'readwrite')
+    await new Promise((resolve, reject) => {
+      store.oncomplete = resolve
+      store.onabort = () => reject(store.error)
+      store.objectStore('recipes').put({ id: 'existing', recipe, createdAt: 1, updatedAt: 1 })
+      store.objectStore('preferences').put({ id: 'app', selectedId: 'existing', showGuide: true })
+    })
+    db.close()
+  }, recipe)
+  await page.goto(base)
+  await page.getByRole('button', { name: `레시피 선택 · ${recipe.name}` }).waitFor()
+  await library(page)
+  await page.getByRole('button', { name: `${recipe.name} 메뉴` }).click()
+  await page.getByRole('button', { name: '편집', exact: true }).click()
+  assert.equal(await page.getByLabel('물 온도 · °C').inputValue(), '94')
+  assert.equal(await page.getByLabel('첫 붓기 물 (g)').inputValue(), '270')
+  assert.equal(await page.getByLabel('준비 메모').inputValue(), [
+    `분쇄도: ${recipe.grind}`, `드리퍼: ${recipe.dripper}`, `필터: ${recipe.filter}`, `사용한 물: ${recipe.water}`, '', recipe.notes,
+  ].join('\n'))
+})
+
 test('shared Korean recipe preview, copy, JSON export/import and offline launch under the Pages base', async (t) => {
   const ctx = await context(t, { viewport: { width: 430, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await ctx.newPage()
@@ -404,9 +488,9 @@ test('shared Korean recipe preview, copy, JSON export/import and offline launch 
   await page.reload()
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined }))
-  const recipe = { version: 1, name: '제주 한 잔', doseG: 15, temperatureC: 93, notes: '테스트 🫖',
-    stages: [{ type: 'pour', waterG: 240, pourSec: 48, waitSec: 0 }] }
-  const exportedRecipe = { ...recipe, version: 3, stages: recipe.stages.map((item) => ({ ...item, type: 'step', name: 'P1' })) }
+  const recipe = { version: 4, name: '제주 한 잔', doseG: 15, waterTempC: 93,
+    profile: [{ type: 'step', name: 'P1', waterG: 240, pourSec: 48, waitSec: 0 }],
+    prepNote: 'C40 22클릭 · V60 · 아바카\n테스트 🫖' }
   const link = base + recipeFragment(recipe)
   await page.goto(link)
   await page.getByRole('heading', { name: recipe.name }).waitFor()
@@ -418,18 +502,34 @@ test('shared Korean recipe preview, copy, JSON export/import and offline launch 
   await page.getByRole('button', { name: '공유', exact: true }).click()
   await page.getByRole('status').getByText('공유 링크를 복사했습니다.').waitFor()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
-  assert.deepEqual(JSON.parse(Buffer.from(new URL(copied).hash.slice('#recipe=v3.'.length), 'base64url')), exportedRecipe)
+  assert.equal(copied, link)
   assert.equal(new URL(copied).pathname, route)
   await page.getByRole('button', { name: `${recipe.name} 메뉴` }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'JSON 내보내기' }).click()
   const exported = await download
-  assert.deepEqual(JSON.parse(await readFile(await exported.path(), 'utf8')), exportedRecipe)
+  assert.deepEqual(JSON.parse(await readFile(await exported.path(), 'utf8')), recipe)
   await page.locator('input[type=file]').setInputFiles(await exported.path())
   await page.getByRole('button', { name: '복사본 저장' }).click()
-  await page.getByRole('button', { name: `${recipe.name} 메뉴` }).last().waitFor()
-  assert.equal(await page.getByRole('button', { name: `${recipe.name} 메뉴` }).count(), 2)
-  await page.goto(base + '#recipe=v1.damaged+')
+  const originalMenus = page.getByRole('button', { name: `${recipe.name} 메뉴` })
+  await originalMenus.nth(1).waitFor()
+  await originalMenus.first().click()
+  await page.getByRole('button', { name: '편집', exact: true }).click()
+  const prepNote = page.getByRole('textbox', { name: '준비 메모', exact: true })
+  assert.equal(await prepNote.inputValue(), recipe.prepNote)
+  const editedName = '제주 한 잔 복사본'
+  await page.getByLabel('레시피 이름').fill(editedName)
+  await prepNote.clear()
+  await page.getByRole('button', { name: '저장', exact: true }).click()
+  const editedMenu = page.getByRole('button', { name: `${editedName} 메뉴` })
+  await editedMenu.click()
+  const editedDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'JSON 내보내기' }).click()
+  const edited = await editedDownload
+  const expected = { ...recipe, name: editedName }
+  delete expected.prepNote
+  assert.deepEqual(JSON.parse(await readFile(await edited.path(), 'utf8')), expected)
+  await page.goto(base + '#recipe=v4.damaged+')
   await page.getByRole('alert').getByText('레시피 링크가 손상되었습니다.').waitFor()
   await ctx.setOffline(true)
   await page.goto(link)
@@ -437,7 +537,8 @@ test('shared Korean recipe preview, copy, JSON export/import and offline launch 
   await page.getByRole('heading', { name: recipe.name }).waitFor()
   await page.getByRole('button', { name: '취소', exact: true }).click()
   await page.getByRole('button', { name: 'Daily brew 메뉴' }).waitFor()
-  assert.equal(await page.getByRole('button', { name: `${recipe.name} 메뉴` }).count(), 2)
+  assert.equal(await originalMenus.count(), 1)
+  assert.equal(await editedMenu.count(), 1)
   const manifest = await page.evaluate(async () => {
     const link = document.querySelector('link[rel=manifest]')
     return { url: link.href, data: await fetch(link.href).then((response) => response.json()) }
