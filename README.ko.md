@@ -2,7 +2,7 @@
 
 <img src="public/rill-192.png" alt="rill 앱 아이콘" width="80" height="80">
 
-블루투스 저울용 핸드드립 PWA. 실시간 그래프에서 실제 붓기와 레시피 가이드를 함께 보며, 붓는 속도와 멈추거나 다시 부을 시점을 한눈에 확인할 수 있습니다.
+블루투스 저울용 핸드드립 PWA. 실시간 그래프에서 지금까지 부은 물의 양과 레시피 목표를 한눈에 비교할 수 있습니다.
 
 **[GitHub Pages에서 rill 열기](https://maquia-1.github.io/rill/)**
 
