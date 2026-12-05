@@ -9,6 +9,7 @@ A pour-over coffee PWA with live weight and flow charts and recipe guidance.
 **English** · [한국어](README.ko.md)
 
 [![CI status](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages deployment status](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Features
 

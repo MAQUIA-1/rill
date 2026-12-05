@@ -9,6 +9,7 @@
 [English](README.md) · **한국어**
 
 [![CI 상태](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages 배포 상태](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
+[![MIT 라이선스](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## 주요 기능
 
