@@ -6,7 +6,7 @@
 
 [![CI 상태](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages 배포 상태](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
 
-rill은 핸드드립용 모바일 웹 앱입니다. 실시간 무게와 유량을 레시피 가이드와 함께 그래프로 표시합니다.
+rill은 핸드드립용 프로그레시브 웹 앱(PWA)입니다. 실시간 무게와 유량을 레시피 가이드와 함께 그래프로 표시합니다.
 
 **[GitHub Pages에서 rill 열기](https://maquia-1.github.io/rill/)**
 
