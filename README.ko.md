@@ -14,8 +14,6 @@ rill은 블루투스 저울과 연동되는 그래프 기반의 핸드드립 앱
 
 ## 브루잉 데모
 
-[모의 저울 브루잉 데모 보기 (MP4)](docs/media/brewing-demo.mp4)
-
 <p>
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/brewing.png">

@@ -14,8 +14,6 @@ rill is a chart-based pour-over brewing app for Bluetooth scales. A clean interf
 
 ## Brewing demo
 
-[Watch the mock-scale demo (MP4)](docs/media/brewing-demo.mp4)
-
 <p>
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/brewing.png">
