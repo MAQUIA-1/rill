@@ -32,6 +32,7 @@
 .profile-preview .profile-line { stroke-width: 2.5; }
 .profile-preview text { font-size: 12px; }
 .preview-step-range { fill: var(--selection); }
+.preview-step-divider { stroke: var(--border-control); stroke-width: 1; stroke-dasharray: 2 4; }
 .profile-preview .phase[data-active] { fill: var(--border-control); }
 .profile-preview .phase-pour[data-active] { fill: var(--phase-active); }
 .preview-point { fill: var(--accent); }

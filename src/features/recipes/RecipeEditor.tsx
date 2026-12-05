@@ -70,9 +70,12 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
   const focusValidation = useValidationFocus()
   const reorder = useStageReorder(moveStage)
   const { guide, firstInvalidStage } = useMemo(() => {
-    const validStages = stages.map((stage) => stageFields.every(({ key, min, max }) => !numberIssue(stage[key], min, max)) &&
-      !stepIssue(numeric(stage.waterG), numeric(stage.pourSec)) ? stage : undefined)
-    const firstInvalidStage = validStages.indexOf(undefined)
+    const firstInvalidStage = stages.findIndex((stage) => {
+      const flow = flowDrafts[stage.key]
+      return (flow !== undefined && !!flowIssue(stage.waterG, flow)) ||
+        stageFields.some(({ key, min, max }) => !!numberIssue(stage[key], min, max)) ||
+        !!stepIssue(numeric(stage.waterG), numeric(stage.pourSec))
+    })
     return {
       guide: deriveGuide({
         profile: [
@@ -82,7 +85,7 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
       }),
       firstInvalidStage,
     }
-  }, [stages, reminders])
+  }, [stages, reminders, flowDrafts])
   const ratio = !numberIssue(dose, MIN_QUANTITY, 500) && guide.totalG > 0 ? '1:' + formatNumber(guide.totalG / numeric(dose), 2) : '—'
   const focusedStage = stages.findIndex((stage) => stage.key === focusedStageKey)
   const chartStage = firstInvalidStage < 0 || focusedStage < firstInvalidStage ? focusedStage : -1
@@ -251,7 +254,7 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
           <input {...accessibility} placeholder={text.optional} {...fieldProps('temp', temp, setTemp, 0, 100, true)} />
         }</Field>
       </div>
-      <RecipeProfile guide={guide} ratio={ratio} complete={firstInvalidStage < 0 && !invalidFlow} activeStep={chartStage}>
+      <RecipeProfile guide={guide} ratio={ratio} complete={firstInvalidStage < 0} activeStep={chartStage}>
         <div className="stage-grid stage-head">
           <span aria-hidden="true">{text.start}</span>
           <div className="stage-cells">

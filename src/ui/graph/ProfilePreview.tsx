@@ -3,6 +3,8 @@ import { useId } from 'react'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
 import { CHART_WIDTH, formatTime, plot, WEIGHT_LABEL_INSET } from './projection'
 
+const timeLabelGap = 42
+
 export function ProfilePreview({ guide, mini = false, complete = true, activeStep = -1 }: {
   guide: Guide; mini?: boolean; complete?: boolean; activeStep?: number
 }) {
@@ -23,14 +25,34 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
   const endNearStart = endX < left + 64
   const activeStart = guide.stepStarts[activeStep]
   const activeEnd = guide.stepStarts[activeStep + 1] ?? guide.duration
+  const stepEnds = mini ? [] : [...new Set(guide.stepStarts.slice(1))]
+    .filter((sec) => sec > 0 && sec < guide.duration)
+    .map((sec) => ({ sec, px: x(sec), time: formatTime(sec, false) }))
+  const labeledEnds = new Set<number>()
+  const occupied = endNearStart ? [endX] : [left, endX]
+  const addTimeLabel = ({ sec, px }: typeof stepEnds[number]) => {
+    if (occupied.some((other) => Math.abs(px - other) < timeLabelGap)) return
+    labeledEnds.add(sec)
+    occupied.push(px)
+  }
+  const activeBoundary = stepEnds.find(({ sec }) => sec === activeEnd)
+  if (activeBoundary) addTimeLabel(activeBoundary)
+  stepEnds.forEach(addTimeLabel)
   let labelX = -Infinity
   return <svg className={mini ? 'mini-profile' : 'profile-preview'} viewBox={`0 0 ${width} ${height}`}
     role={mini ? undefined : 'img'} aria-hidden={mini || undefined} aria-label={mini ? undefined : text.previewChart}
     aria-describedby={mini ? undefined : description}>
-    {!mini && <desc id={description}>{text.guideEndTime(endTime)}</desc>}
+    {!mini && <desc id={description}>
+      {stepEnds.length > 0 && `${text.stepBoundaryTimes(stepEnds.map(({ time }) => time).join(', '))} `}
+      {text.guideEndTime(endTime)}
+    </desc>}
     {!mini && activeStart !== undefined && activeEnd > activeStart &&
       <rect className="preview-step-range" x={x(activeStart)} y={top} width={x(activeEnd) - x(activeStart)} height={bottom - top} />}
     {levels.map((g) => <line key={g} x1={left} x2={right} y1={y(g)} y2={y(g)} className="grid-line" />)}
+    {stepEnds.map(({ sec, px, time }) => <line key={sec} className="preview-step-divider" x1={px} x2={px}
+      y1={top} y2={timelineY + 5}>
+      <title>{time}</title>
+    </line>)}
     <path d={guide.points.map((point, i) => `${i ? 'L' : 'M'}${x(point.sec)} ${y(point.weightG)}`).join('')}
       className={mini ? 'profile-line mini-line' : 'profile-line'} />
     {!mini && guide.phases.map((phase, index) => <rect key={index} x={x(phase.start)} y={timelineY} height="5" rx="2.5"
@@ -57,6 +79,8 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
     </g>}
     {!mini && <g aria-hidden="true" className="preview-time-axis">
       {!endNearStart && <text x={left} y={axisY}>0:00</text>}
+      {stepEnds.filter(({ sec }) => labeledEnds.has(sec)).map(({ sec, px, time }) =>
+        <text key={sec} className="preview-step-time" x={px} y={axisY} textAnchor="middle">{time}</text>)}
       <text className="preview-time-end" x={endX} y={axisY} textAnchor={endNearStart ? 'start' : 'end'}>
         {endTime}
       </text>

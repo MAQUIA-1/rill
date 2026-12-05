@@ -192,6 +192,7 @@ export const en = {
   recipeCopyName: (name: string) => `${name.slice(0, 95)} copy`,
   storageErrorDetails: (message: string) => `Recipe storage error · ${message}`,
   guideEndTime: (time: string) => `Guide end: ${time}`,
+  stepBoundaryTimes: (times: string) => `Step boundaries: ${times}.`,
   stepStartTime: (time: string) => `Start time: ${time}`,
   endPositionAt: (time: string) => `${time} · End of brew`,
   secondsLabel: (seconds: string) => `${seconds} s`,
