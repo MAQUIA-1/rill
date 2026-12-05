@@ -14,7 +14,7 @@ import { BrewSettings } from '../settings/BrewSettings'
 import { ScaleConnection } from '../settings/ScaleConnection'
 import { BrewReminder } from './BrewReminder'
 
-export function BrewView({ engine, selected, showGuide, setGuide, detectPour, setDetectPour, openLibrary, connect, disconnect, supportsDot }: {
+export function BrewView({ engine, selected, showGuide, setGuide, detectPour, setDetectPour, openLibrary, connect, disconnect }: {
   engine: BrewEngine
   selected?: Recipe
   showGuide: boolean
@@ -22,9 +22,8 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   detectPour: boolean
   setDetectPour: (value: boolean) => void
   openLibrary: () => void
-  connect: (kind: 'mock' | 'dot') => Promise<void>
+  connect: (kind: 'mock' | 'timemore') => Promise<void>
   disconnect: () => Promise<void>
-  supportsDot: boolean
 }) {
   const state = useSyncExternalStore(engine.subscribe, engine.snapshot)
   const [view, setView] = useState<boolean>()
@@ -62,8 +61,11 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? text.scaleOverload : ''))
     || (armed ? text.awaitingPour : state.zeroShift ? text.weightChanged : state.negative ? text.negativeWeight : '')
     || (finished ? text.brewFinished : brewing ? text.brewInProgress : '')
-  const scaleName = state.scale.kind === 'ready' || state.scale.kind === 'stale' ? state.scale.name || text.scaleConnected : undefined
-  const scaleLabel = state.stage === 'idle' && !scaleName ? undefined : scaleName ?? text.notConnected
+  const scaleConnected = state.scale.kind === 'ready' || state.scale.kind === 'stale'
+  const scaleName = scaleConnected ? state.scale.name || text.scaleConnected : undefined
+  const battery = scaleConnected && state.scale.batteryPercent !== undefined ? text.batteryPercent(state.scale.batteryPercent) : undefined
+  const scaleLabel = scaleName ? [scaleName, battery].filter(Boolean).join(' · ')
+    : state.stage === 'idle' ? undefined : text.notConnected
 
   const connecting = state.scale.kind === 'connecting' || (state.stage === 'idle' && busy)
   const awaitingSample = state.stage === 'idle' && state.scale.kind === 'ready'
@@ -168,7 +170,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
         ? <BrewSettings scaleLabel={scaleLabel} showGuide={showGuide} hasRecipe={!!recipe} active={active}
             detectPour={detectPour} openScale={() => setSheet('manage')} toggleGuide={setGuide} toggleDetectPour={setDetectPour} />
         : <ScaleConnection status={state.scale} problem={error} current={driver?.id} busy={busy}
-            supportsDot={supportsDot} active={active} choose={(kind) => void connectionAction(() => connect(kind), true)}
+            active={active} choose={(kind) => void connectionAction(() => connect(kind), true)}
             disconnect={() => void connectionAction(disconnect, false)} />}
     </Sheet>}
   </section>

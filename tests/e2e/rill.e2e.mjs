@@ -53,6 +53,23 @@ async function openBrew(page) {
   await page.getByRole('button', { name: 'Select recipe · Daily brew' }).waitFor()
 }
 
+test('offers TIMEMORE scales on a Web Bluetooth browser and recovers from picker cancellation', async (t) => {
+  const ctx = await context(t)
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'bluetooth', {
+      value: { async requestDevice() { throw new DOMException('Cancelled', 'NotFoundError') } },
+    })
+  })
+  const page = await ctx.newPage()
+  await openBrew(page)
+  await page.getByRole('button', { name: 'Connect scale', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Connect scale' })
+  await dialog.getByRole('button', { name: 'Connect TIMEMORE scale' }).click()
+  await dialog.getByText('Scale selection was cancelled or no device was found.').waitFor()
+  await dialog.getByRole('button', { name: 'Connect mock scale' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+})
+
 async function connectMockForManualStart(page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
@@ -871,7 +888,7 @@ test('captures and archives the mobile screens', async (t) => {
   const importUrl = base + recipeFragment({ ...sample, name: 'Jeju pour-over' })
   await page.goto(base + 'dot-spike.html')
   assert.equal(await page.locator('html').getAttribute('lang'), 'en')
-  assert.equal(await page.title(), 'Rill · DOT diagnostics')
+  assert.equal(await page.title(), 'Rill · TIMEMORE diagnostics')
   await page.getByRole('button', { name: 'Read battery' }).waitFor()
   await openBrew(page)
   await captureReviewScreenshots(page, { library, importUrl })

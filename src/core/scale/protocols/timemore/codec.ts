@@ -39,7 +39,7 @@ export function encodeFrame(opcode: number, command: number, mode: CrcMode, payl
 export class FrameStream {
   private pending = new Uint8Array()
 
-  constructor(private readonly mode: CrcMode) {}
+  constructor(private readonly mode: CrcMode | 'reserved') {}
 
   push(packet: DataView): Frame[] {
     const bytes = new Uint8Array(this.pending.length + packet.byteLength)
@@ -55,8 +55,10 @@ export class FrameStream {
       if (length > MAX_PAYLOAD) { position++; continue }
       const end = position + OVERHEAD + length
       if (end > bytes.length) break
-      const expected = crc16(bytes.subarray(position, end - 2), this.mode)
-      if (expected !== view.getUint16(end - 2)) { position++; continue }
+      if (this.mode !== 'reserved') {
+        const expected = crc16(bytes.subarray(position, end - 2), this.mode)
+        if (expected !== view.getUint16(end - 2)) { position++; continue }
+      }
       frames.push({
         opcode: bytes[position + 2],
         command: bytes[position + 3],

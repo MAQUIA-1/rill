@@ -1,6 +1,6 @@
 import { text } from '../../i18n'
 import { WebBluetoothTransport } from '../../core/scale/transport/webBluetooth'
-import { dotGatt, dotInformation } from '../../core/scale/protocols/timemore/device'
+import { isSupportedTimemoreModel, timemoreGatt, timemoreInformation } from '../../core/scale/protocols/timemore/device'
 import { encodeFrame, FrameStream, measurement, type CrcMode } from '../../core/scale/protocols/timemore/codec'
 import { iconPaths } from '../../ui/components/iconPaths'
 
@@ -40,7 +40,7 @@ function showStatus(message: string, error = false) {
 }
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ')
-const transport = new WebBluetoothTransport(dotGatt, (view) => {
+const transport = new WebBluetoothTransport(timemoreGatt, (view) => {
   const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
   const decoded = streams.flatMap(({ mode, parser }) => parser.push(view).map((frame) => ({
     mode, opcode: frame.opcode, command: frame.command, payload: hex(frame.payload), measurement: measurement(frame),
@@ -60,7 +60,7 @@ connect.onclick = async () => {
   showStatus(text.connecting)
   try {
     await transport.connect()
-    info = await transport.readInformation(dotInformation)
+    info = await transport.readInformation(timemoreInformation)
     connected = true
     showStatus(text.scaleConnected)
     record({ event: 'connected', info })
@@ -83,7 +83,7 @@ commands.forEach((button) => {
   button.onclick = async () => {
     const command = Number(button.dataset.cmd)
     if (!connected || busy || performance.now() - lastWrite < 1000) return
-    if (command === 13 && info.model !== 'TES017') {
+    if (command === 13 && !isSupportedTimemoreModel(info.model)) {
       showStatus(text.diagnosticTare, true)
       return
     }

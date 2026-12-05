@@ -32,6 +32,8 @@ RILL_BASE_PATH=/rill/ npm run preview
 
 미리보기 서버의 `/rill/`을 온라인으로 처음 열고 서비스 워커가 설치된 뒤 다시 열어 오프라인 실행을 확인한다. GitHub Pages 배포 소스를 GitHub Actions로 설정하면 `main` 푸시 시 워크플로가 게시 경로에 맞춰 빌드한다. [Pages 워크플로](../.github/workflows/pages.yml)
 
-## TIMEMORE DOT 진단
+## TIMEMORE 저울 진단
 
-DOT 패킷을 수집할 때는 Android Chrome에서 HTTPS로 배포한 `dot-spike.html`을 연다. 로컬에 `docs/verification.md`가 있으면 실기기 검수 절차를 확인할 수 있다.
+Rill은 연결 시 모델 번호와 g 모드를 확인한다. TIMEMORE 공식 저장소에는 DOT(TES017)와 Basic 3 Link(TES016)가 호환 기기로 명시되어 있다. 패킷 상세 명세는 DOT를 기준으로 공개되어 있어 Basic 3 Link는 동일한 프레임 형식과 단위 환산을 적용하며 실기기 검증이 필요하다. 송신 CRC와 그램 단위의 무게 환산은 기존 `dot-scale`과 같은 방식으로 처리한다. [TIMEMORE 공식 BLE 저장소](https://github.com/TIMEMORE-COFFEE/open-scale-protocol)
+
+패킷을 수집할 때는 Android Chrome에서 HTTPS로 배포한 `dot-spike.html`을 연다. 로컬에 `docs/verification.md`가 있으면 실기기 검수 절차를 확인할 수 있다.

@@ -1,17 +1,29 @@
 # Rill
 
-Rill은 핸드드립 커피를 내리는 동안 **얼마나 부었는지, 얼마나 빠르게 붓고 있는지** 보여주는 모바일 웹 앱입니다. 레시피의 물량과 시간 가이드를 그래프에서 따라가거나, 자유 추출로 계측값만 볼 수 있습니다.
+**English** · [한국어](README.ko.md)
 
-## 주요 기능
+Rill is a mobile-friendly web app that makes pour-over coffee easier to follow. A live chart shows how much water you've poured and how fast it's flowing. With a recipe selected, you can see your pour alongside the guide and tell at a glance when to slow down, pause, or start the next pour.
 
-- **실시간 브루잉** — 누적 물량과 유량을 확인하고, 추출 후 그래프에서 원하는 시점의 측정값을 다시 봅니다.
-- **레시피 편집과 공유** — 붓기·대기 단계와 리마인더를 설정하고, 레시피를 링크나 JSON 파일로 공유합니다.
-- **Mock 저울** — 실제 저울 없이 연결, 추출, 완료 후 리뷰까지 체험할 수 있습니다.
-- **오프라인 사용** — 배포된 앱을 온라인에서 처음 열고 다시 실행하면 이후 오프라인에서도 브루잉 화면과 레시피를 사용할 수 있습니다. 레시피는 현재 브라우저에 저장하며 JSON으로 백업할 수 있습니다.
+**[Try Rill on GitHub Pages](https://maquia-1.github.io/rill/)**
 
-## 빠르게 시작하기
+Open the scale menu at the bottom of the brewing screen, connect the mock scale, and start a brew. You can try the entire flow without hardware.
 
-Node.js 22.13 이상이 필요합니다.
+## Features
+
+- **Live brewing chart** — Brew with a recipe guide or at your own pace. After brewing, move through the chart to review any point in your pour.
+- **Recipes** — Start with a built-in recipe or create your own with pour and wait steps and timed reminders. Share it by link or export it as JSON.
+- **Offline brewing** — After the hosted app loads online, you can reopen it offline. Recipes are stored in your browser and can be backed up as JSON.
+
+## Scale support
+
+- **TIMEMORE DOT (TES017)**
+- **TIMEMORE Black Mirror Basic 3 Link (TES016)** — experimental, pending a test with the physical scale.
+
+Support for more scales is planned.
+
+## Run locally
+
+Requires Node.js 22.13 or later.
 
 ```sh
 git clone https://github.com/MAQUIA-1/rill.git
@@ -20,6 +32,4 @@ npm ci
 npm run dev
 ```
 
-터미널에 표시되는 주소를 브라우저에서 열고, 화면 아래의 저울 연결 버튼에서 **Mock 저울 연결**을 선택하세요. 기본 레시피인 **Daily brew**에서 재생 버튼을 누르면 추출을 체험할 수 있습니다.
-
-TIMEMORE DOT 연결은 실기기 검증 대기 중입니다.
+Open the local URL printed by Vite.

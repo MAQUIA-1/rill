@@ -2,7 +2,7 @@ import { text } from '../i18n'
 import { Notice } from '../ui/components/Notice'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BrewEngine, sessionActive } from '../core/brew/engine'
-import { DotDriver, verifiedDotProfile } from '../core/scale/drivers/dot'
+import { TimemoreDriver } from '../core/scale/drivers/timemore'
 import { MockDriver } from '../core/scale/drivers/mock'
 import { dailyRecipe, type Recipe } from '../core/recipe/recipe'
 import { readRecipeFragment } from '../core/recipe/share'
@@ -23,7 +23,7 @@ const message = (error: unknown) => error instanceof Error ? error.message : tex
 export function App() {
   const [engine] = useState(() => new BrewEngine())
   const [mock] = useState(() => new MockDriver())
-  const [dot] = useState(() => verifiedDotProfile && new DotDriver(verifiedDotProfile))
+  const [timemore] = useState(() => new TimemoreDriver())
   const [rows, setRows] = useState<RecipeRow[]>([])
   const [prefs, setPrefs] = useState(defaultPreferences)
   const [loading, setLoading] = useState(true)
@@ -61,9 +61,8 @@ export function App() {
     return () => { cancelled = true }
   }, [])
 
-  async function connect(kind: 'mock' | 'dot') {
-    const driver = kind === 'mock' ? mock : dot
-    if (!driver) return
+  async function connect(kind: 'mock' | 'timemore') {
+    const driver = kind === 'mock' ? mock : timemore
     if (engine.currentDriver !== driver) {
       await engine.useDriver(driver)
       if (engine.currentDriver !== driver) throw new Error(text.scaleSwitchBlocked)
@@ -130,7 +129,7 @@ export function App() {
         : <BrewView engine={engine} selected={selected} showGuide={prefs.showGuide} setGuide={(showGuide) => preference({ showGuide })}
           detectPour={prefs.detectPour ?? true} setDetectPour={(detectPour) => preference({ detectPour })}
           openLibrary={() => { libraryScroll.current = 0; navigate('#/recipes') }}
-          connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} supportsDot={!!dot} />}
+          connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} />}
     {route.destination && <Sheet title={text.leaveEditor} description={text.unsavedChanges} close={route.keepEditing}
       footer={<ConfirmActions label={text.discard} tone="danger" cancel={route.keepEditing} confirm={route.discardDraft} />} />}
     <UpdatePrompt engine={engine} active={active} finished={finished} editing={route.dirty} />

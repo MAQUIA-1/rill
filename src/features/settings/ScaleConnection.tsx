@@ -5,19 +5,18 @@ import type { ScaleStatus } from '../../core/scale/types'
 
 export const bluetoothAvailable = () => window.isSecureContext && !!navigator.bluetooth
 
-export function ScaleConnection({ status, current, busy, supportsDot, active, problem, choose, disconnect }: {
+export function ScaleConnection({ status, current, busy, active, problem, choose, disconnect }: {
   status: ScaleStatus
   current?: string
   busy: boolean
-  supportsDot: boolean
   active: boolean
   problem: string
-  choose: (driver: 'mock' | 'dot') => void
+  choose: (driver: 'mock' | 'timemore') => void
   disconnect: () => void
 }) {
   const canBluetooth = bluetoothAvailable()
   const connected = status.kind === 'ready' || status.kind === 'stale'
-  const showDot = canBluetooth && supportsDot && (!active || current === 'dot') && !(current === 'dot' && status.kind === 'ready')
+  const showTimemore = canBluetooth && (!active || current === 'timemore') && !(current === 'timemore' && status.kind === 'ready')
   const showMock = (!active || current === 'mock') && !(current === 'mock' && status.kind === 'ready')
   const deviceInfo = [status.manufacturer, status.model, status.firmware].filter(Boolean).join(' · ')
   const message = problem || status.message
@@ -33,15 +32,14 @@ export function ScaleConnection({ status, current, busy, supportsDot, active, pr
       <Button busy={busy} onClick={disconnect}>{text.disconnectScale}</Button>
     </div>}
     {message && <Notice tone={failed ? 'error' : 'neutral'}>{message}</Notice>}
-    {(showDot || showMock) && <div className="menu-stack">
-      {showDot && <Button variant="primary" busy={busy} onClick={() => choose('dot')}>
-        {current === 'dot' && status.kind === 'stale' ? text.reconnectBluetooth : text.connectBluetooth}
+    {(showTimemore || showMock) && <div className="menu-stack">
+      {showTimemore && <Button variant="primary" busy={busy} onClick={() => choose('timemore')}>
+        {current === 'timemore' && status.kind === 'stale' ? text.reconnectTimemore : text.connectTimemore}
       </Button>}
-      {showMock && <Button variant={showDot || connected ? 'secondary' : 'primary'} busy={busy} onClick={() => choose('mock')}>
+      {showMock && <Button variant={showTimemore || connected ? 'secondary' : 'primary'} busy={busy} onClick={() => choose('mock')}>
         {current === 'mock' && status.kind === 'stale' ? text.reconnectMock : text.connectMock}
       </Button>}
     </div>}
     {!connected && !canBluetooth && <p className="muted">{text.bluetoothHelp}</p>}
-    {!connected && canBluetooth && !supportsDot && <p className="muted">{text.dotPending}</p>}
   </>
 }
