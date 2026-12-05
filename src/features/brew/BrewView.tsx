@@ -13,7 +13,7 @@ import { FlowGauge } from '../../ui/graph/FlowGauge'
 import { measurementDisplay } from '../../ui/graph/measurement'
 import { BrewSettings } from '../settings/BrewSettings'
 import { ScaleConnection } from '../settings/ScaleConnection'
-import { BrewReminder } from './BrewReminder'
+import { useBrewReminder } from './useBrewReminder'
 
 export function BrewView({ engine, selected, showGuide, setGuide, detectPour, setDetectPour, openLibrary, connect, disconnect }: {
   engine: BrewEngine
@@ -41,7 +41,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   const guide = useMemo(() => recipe ? deriveGuide(recipe) : undefined, [recipe])
   const overview = view ?? finished
   const meta = useMemo(() => recipe ? describeRecipe(recipe) : undefined, [recipe])
-  const reminders = brewing && showGuide ? guide?.reminders : undefined
+  const reminder = useBrewReminder(engine, brewing && showGuide ? guide?.reminders : undefined)
   const driver = engine.currentDriver
   const duration = finished ? engine.elapsed() : 0
   const canReview = finished && duration > 0 && !!engine.lastMeasuredPoint
@@ -59,9 +59,10 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   }[state.scale.kind]
   const endStatus = state.endedWith === 'overload' ? text.endedOverloaded
     : state.endedWith === 'stale' ? text.endedStale : ''
-  const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? text.scaleOverload : ''))
+  const priorityStatus = error || (finished ? endStatus : linkStatus || (state.overloaded ? text.scaleOverload : ''))
     || (armed ? text.awaitingPour : state.zeroShift ? text.weightChanged : state.negative ? text.negativeWeight : '')
-    || (finished ? text.brewFinished : brewing ? text.brewInProgress : '')
+  const showReminder = !priorityStatus && !!reminder
+  const status = priorityStatus || reminder || (finished ? text.brewFinished : brewing ? text.brewInProgress : '')
   const scaleConnected = scaleIsConnected(state.scale)
   const scaleName = scaleConnected ? state.scale.name || text.scaleConnected : undefined
   const battery = scaleConnected && state.scale.batteryPercent !== undefined ? text.batteryPercent(state.scale.batteryPercent) : undefined
@@ -139,12 +140,12 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
         <FlowGauge engine={engine} guide={showGuide ? guide : undefined} review={reviewReading} />
       </div>
     </div>
-    {status && <Notice className="brew-status"
-      tone={error || state.scale.kind === 'error' ? 'error' : measurement === 'last' || state.overloaded ? 'warning' : 'neutral'}>{status}</Notice>}
+    {status && <Notice className={showReminder ? 'brew-status brew-reminder' : 'brew-status'}
+      tone={error || state.scale.kind === 'error' ? 'error' : measurement === 'last' || state.overloaded ? 'warning' : 'neutral'}
+      aria-atomic="true">{status}</Notice>}
     <LiveChart engine={engine} guide={guide} showGuide={showGuide} overview={overview}
       review={canReview ? { sec: reviewSec, point: reviewPoint, duration, seek } : undefined} />
-    {reminders?.length ? <BrewReminder engine={engine} reminders={reminders} meta={meta} />
-      : canReview
+    {canReview
         ? <div className="brew-meta review-meta">{reviewing
           ? <Button variant="quiet" onClick={() => setReviewSec(undefined)}>{text.endPosition}</Button>
           : <span>{text.reviewHint}</span>}</div>

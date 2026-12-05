@@ -29,7 +29,7 @@
 .brew-status:not(.notice--warning, .notice--error) { color: var(--text-secondary); }
 .brew-meta { color: var(--text-secondary); min-height: 20px; text-align: center; font-size: var(--type-meta); margin: 8px 0 clamp(12px, 2.8dvh, 24px); }
 .review-meta { display: grid; place-items: center; min-height: var(--control-size); }
-.brew-reminder { color: var(--text-primary); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.brew-status.brew-reminder { color: var(--text-primary); font-size: var(--type-control); font-weight: var(--weight-medium); }
 .brew-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(120px, max-content) minmax(0, 1fr);

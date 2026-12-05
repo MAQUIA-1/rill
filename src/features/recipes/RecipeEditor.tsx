@@ -59,6 +59,7 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
   const [focusedStageKey, setFocusedStageKey] = useState<number>()
   const [flowDrafts, setFlowDrafts] = useState<Partial<Record<number, string>>>({})
   const [reminders, setReminders] = useState(initialDraft.reminders)
+  const [focusedReminderKey, setFocusedReminderKey] = useState<number>()
   const [reminderToRemove, setReminderToRemove] = useState<ReminderDraft>()
   const newReminder = useRef<number | undefined>(undefined)
   const [nextKey, setNextKey] = useState(initial.profile.length)
@@ -69,21 +70,24 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
   const formId = useId()
   const focusValidation = useValidationFocus()
   const reorder = useStageReorder(moveStage)
-  const { guide, firstInvalidStage } = useMemo(() => {
+  const { guide, firstInvalidStage, reminderKeys } = useMemo(() => {
     const firstInvalidStage = stages.findIndex((stage) => {
       const flow = flowDrafts[stage.key]
       return (flow !== undefined && !!flowIssue(stage.waterG, flow)) ||
         stageFields.some(({ key, min, max }) => !!numberIssue(stage[key], min, max)) ||
         !!stepIssue(numeric(stage.waterG), numeric(stage.pourSec))
     })
+    const chartReminders = reminders.filter(({ text, atSec }) => text.trim() && !numberIssue(atSec, 0, RECIPE_MAX_SECONDS))
+      .sort((a, b) => numeric(a.atSec) - numeric(b.atSec))
     return {
       guide: deriveGuide({
         profile: [
           ...stages.slice(0, firstInvalidStage < 0 ? stages.length : firstInvalidStage),
-          ...reminders.filter(({ text, atSec }) => text.trim() && !numberIssue(atSec, 0, RECIPE_MAX_SECONDS)),
+          ...chartReminders,
         ].map(stageValue),
       }),
       firstInvalidStage,
+      reminderKeys: chartReminders.map(({ key }) => key),
     }
   }, [stages, reminders, flowDrafts])
   const ratio = !numberIssue(dose, MIN_QUANTITY, 500) && guide.totalG > 0 ? '1:' + formatNumber(guide.totalG / numeric(dose), 2) : '—'
@@ -254,7 +258,8 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
           <input {...accessibility} placeholder={text.optional} {...fieldProps('temp', temp, setTemp, 0, 100, true)} />
         }</Field>
       </div>
-      <RecipeProfile guide={guide} ratio={ratio} complete={firstInvalidStage < 0} activeStep={chartStage}>
+      <RecipeProfile guide={guide} ratio={ratio} complete={firstInvalidStage < 0} activeStep={chartStage}
+        activeReminder={focusedReminderKey === undefined ? -1 : reminderKeys.indexOf(focusedReminderKey)}>
         <div className="stage-grid stage-head">
           <span aria-hidden="true">{text.start}</span>
           <div className="stage-cells">
@@ -335,7 +340,9 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
             const textError = groupError(`${reminder.key}-text`, text.content)
             const timeError = groupError(`${reminder.key}-atSec`, text.time)
             return <div className="reminder-row" key={reminder.key}>
-              <div className="reminder-fields field-group" role="group" aria-label={text.reminderNumber(index + 1)}>
+              <div className="reminder-fields field-group" role="group" aria-label={text.reminderNumber(index + 1)}
+                onFocus={() => setFocusedReminderKey(reminder.key)}
+                onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusedReminderKey(undefined) }}>
                 <Field className="reminder-text" label={text.reminderText} hiddenLabel error={textError.error} errorId={textError.id}>
                   {(accessibility) => <>
                     <textarea {...accessibility} rows={1} value={reminder.text} maxLength={REMINDER_TEXT_LIMIT} placeholder={text.content}

@@ -28,6 +28,7 @@
 .phase-pour { fill: var(--phase-pour); }
 .phase-active { fill: var(--phase-active); }
 .reminder-mark { stroke: var(--text-secondary); stroke-width: 1.3; stroke-linecap: round; }
+.profile-preview .reminder-mark[data-active] { stroke: var(--accent); stroke-width: 2.5; }
 .profile-preview { width: 100%; margin-block: var(--space-4) var(--space-2); }
 .profile-preview .profile-line { stroke-width: 2.5; }
 .profile-preview text { font-size: 12px; }

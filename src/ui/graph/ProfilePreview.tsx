@@ -5,8 +5,8 @@ import { CHART_WIDTH, formatTime, plot, WEIGHT_LABEL_INSET } from './projection'
 
 const timeLabelGap = 42
 
-export function ProfilePreview({ guide, mini = false, complete = true, activeStep = -1 }: {
-  guide: Guide; mini?: boolean; complete?: boolean; activeStep?: number
+export function ProfilePreview({ guide, mini = false, complete = true, activeStep = -1, activeReminder = -1 }: {
+  guide: Guide; mini?: boolean; complete?: boolean; activeStep?: number; activeReminder?: number
 }) {
   const description = useId()
   const width = mini ? 105 : CHART_WIDTH
@@ -59,7 +59,8 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
       width={Math.max(0, x(phase.end) - x(phase.start) - 2.5)} className={phase.flowGps > 0 ? 'phase phase-pour' : 'phase'}
       data-active={phase.start >= activeStart && phase.start < activeEnd || undefined} />)}
     {!mini && guide.reminders.map(({ sec, text }, index) => <line key={index} className="reminder-mark"
-      x1={x(sec)} x2={x(sec)} y1={timelineY - 3} y2={timelineY + 7}>
+      data-active={activeReminder === index || undefined}
+      x1={x(sec)} x2={x(sec)} y1={timelineY - (activeReminder === index ? 7 : 3)} y2={timelineY + (activeReminder === index ? 11 : 7)}>
       <title>{text}</title>
     </line>)}
     {!mini && guide.pours.map((point, i) => {

@@ -3,11 +3,12 @@ import { useId, type ReactNode } from 'react'
 import { formatNumber, type Guide } from '../../core/recipe/recipe'
 import { ProfilePreview } from '../../ui/graph/ProfilePreview'
 
-export function RecipeProfile({ guide, ratio, complete = true, activeStep, children }: {
+export function RecipeProfile({ guide, ratio, complete = true, activeStep, activeReminder, children }: {
   guide: Guide
   ratio?: string
   complete?: boolean
   activeStep?: number
+  activeReminder?: number
   children?: ReactNode
 }) {
   const heading = useId()
@@ -19,7 +20,7 @@ export function RecipeProfile({ guide, ratio, complete = true, activeStep, child
         {ratio !== undefined && <div><span aria-hidden="true">{text.ratio}</span><output aria-label={text.brewRatio}>{ratio}</output></div>}
       </div>
     </div>
-    <ProfilePreview guide={guide} complete={complete} activeStep={activeStep} />
+    <ProfilePreview guide={guide} complete={complete} activeStep={activeStep} activeReminder={activeReminder} />
     {children}
   </section>
 }
