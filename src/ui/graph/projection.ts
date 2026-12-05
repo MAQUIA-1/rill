@@ -7,6 +7,10 @@ export const plot = { left: 8, right: CHART_WIDTH - 8, top: 47, bottom: 329 }
 export const LIVE_SECONDS = 53
 export type View = { leftSec: number; span: number }
 
+export function reminderMarker(x: number, centerY: number, active: boolean) {
+  return { x1: x, x2: x, y1: centerY - 4, y2: centerY + 4, className: 'reminder-mark', 'data-active': String(active) }
+}
+
 export function viewport(elapsed: number, end: number, overview: number, focusSec = elapsed): View {
   const full = Math.max(20, end, elapsed)
   return { leftSec: (focusSec - LIVE_SECONDS / 2) * (1 - overview), span: LIVE_SECONDS + (full - LIVE_SECONDS) * overview }

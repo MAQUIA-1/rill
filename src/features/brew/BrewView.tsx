@@ -1,7 +1,7 @@
 import { text } from '../../i18n'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { sessionActive, type BrewEngine } from '../../core/brew/engine'
-import { deriveGuide, describeRecipe, formatNumber, type Recipe } from '../../core/recipe/recipe'
+import { deriveGuide, describeRecipe, formatNumber, reminderMessage, reminderWindow, type Recipe } from '../../core/recipe/recipe'
 import { scaleIsConnected } from '../../core/scale/types'
 import { ConfirmActions } from '../../ui/components/ConfirmActions'
 import { Notice } from '../../ui/components/Notice'
@@ -41,10 +41,13 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   const guide = useMemo(() => recipe ? deriveGuide(recipe) : undefined, [recipe])
   const overview = view ?? finished
   const meta = useMemo(() => recipe ? describeRecipe(recipe) : undefined, [recipe])
-  const reminder = useBrewReminder(engine, brewing && showGuide ? guide?.reminders : undefined)
+  const reminders = showGuide ? guide?.reminders : undefined
+  const liveReminder = useBrewReminder(engine, brewing ? reminders : undefined)
   const driver = engine.currentDriver
   const duration = finished ? engine.elapsed() : 0
   const canReview = finished && duration > 0 && !!engine.lastMeasuredPoint
+  const reviewReminder = canReview && reminders?.length
+    ? reminderMessage(reminders, reminderWindow(reminders, reviewSec ?? duration).active) : ''
   const reviewing = canReview && reviewSec !== undefined
   const reviewPoint = reviewing ? engine.measurementAt(reviewSec) : undefined
   const reviewReading = reviewing ? reviewPoint ?? null : undefined
@@ -61,8 +64,8 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
     : state.endedWith === 'stale' ? text.endedStale : ''
   const priorityStatus = error || (finished ? endStatus : linkStatus || (state.overloaded ? text.scaleOverload : ''))
     || (armed ? text.awaitingPour : state.zeroShift ? text.weightChanged : state.negative ? text.negativeWeight : '')
-  const showReminder = !priorityStatus && !!reminder
-  const status = priorityStatus || reminder || (finished ? text.brewFinished : brewing ? text.brewInProgress : '')
+  const reminder = reviewReminder || (!priorityStatus ? liveReminder : '')
+  const status = priorityStatus || (reminder ? '' : finished ? text.brewFinished : brewing ? text.brewInProgress : '')
   const scaleConnected = scaleIsConnected(state.scale)
   const scaleName = scaleConnected ? state.scale.name || text.scaleConnected : undefined
   const battery = scaleConnected && state.scale.batteryPercent !== undefined ? text.batteryPercent(state.scale.batteryPercent) : undefined
@@ -140,9 +143,9 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
         <FlowGauge engine={engine} guide={showGuide ? guide : undefined} review={reviewReading} />
       </div>
     </div>
-    {status && <Notice className={showReminder ? 'brew-status brew-reminder' : 'brew-status'}
+    {(status || reminder) && <Notice className="brew-status"
       tone={error || state.scale.kind === 'error' ? 'error' : measurement === 'last' || state.overloaded ? 'warning' : 'neutral'}
-      aria-atomic="true">{status}</Notice>}
+      aria-atomic="true">{status}{reminder && <span className="brew-reminder">{reminder}</span>}</Notice>}
     <LiveChart engine={engine} guide={guide} showGuide={showGuide} overview={overview}
       review={canReview ? { sec: reviewSec, point: reviewPoint, duration, seek } : undefined} />
     {canReview

@@ -4,7 +4,7 @@ import type { BrewEngine, Point } from '../../core/brew/engine'
 import { formatNumber, guideTimelineEnd, reminderWindow, type Guide } from '../../core/recipe/recipe'
 import { animateVisible } from '../motion/animation'
 import { measurementDisplay } from './measurement'
-import { CHART_WIDTH, formatTime, LIVE_SECONDS, liveWeightRange, overviewWeightRange, plot, projectX, samplePath, viewport, WEIGHT_LABEL_INSET, weightTickStep, type View } from './projection'
+import { CHART_WIDTH, formatTime, LIVE_SECONDS, liveWeightRange, overviewWeightRange, plot, projectX, reminderMarker, samplePath, viewport, WEIGHT_LABEL_INSET, weightTickStep, type View } from './projection'
 
 type Review = { sec?: number; point?: Point; duration: number; seek: (sec: number) => void }
 type Props = { engine: BrewEngine; guide?: Guide; showGuide: boolean; overview: boolean; review?: Review }
@@ -165,9 +165,9 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         ? reminderWindow(reminders, cursorSec).active?.sec : undefined
       reconcile(reminderMarks, reminders.flatMap(({ sec }): Mark[] => {
         const px = x(sec)
-        return px < plot.left || px > right ? [] : [{
-          tag: 'line', props: { x1: px, x2: px, y1: 342, y2: 352, class: 'reminder-mark', 'data-active': String(sec === activeReminder) },
-        }]
+        if (px < plot.left || px > right) return []
+        const { className, ...marker } = reminderMarker(px, 346.5, sec === activeReminder)
+        return [{ tag: 'line', props: { ...marker, class: className } }]
       }))
       set(line, { d: samplePath(engine.samples, view, elapsed, y, x) })
       const reviewing = review?.sec !== undefined

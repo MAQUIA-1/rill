@@ -78,6 +78,10 @@ export function reminderWindow(reminders: readonly GuideReminder[], sec: number)
   return { active, nextUpdate }
 }
 
+export function reminderMessage(reminders: readonly GuideReminder[], active?: GuideReminder) {
+  return active ? reminders.filter((reminder) => reminder.sec === active.sec).map(({ text }) => text).join(' · ') : ''
+}
+
 export interface Guide {
   points: GuidePoint[]
   pours: GuidePoint[]

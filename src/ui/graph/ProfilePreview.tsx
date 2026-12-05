@@ -1,7 +1,7 @@
 import { text } from '../../i18n'
 import { useId } from 'react'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
-import { CHART_WIDTH, formatTime, plot, WEIGHT_LABEL_INSET } from './projection'
+import { CHART_WIDTH, formatTime, plot, reminderMarker, WEIGHT_LABEL_INSET } from './projection'
 
 const timeLabelGap = 42
 
@@ -58,9 +58,8 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
     {!mini && guide.phases.map((phase, index) => <rect key={index} x={x(phase.start)} y={timelineY} height="5" rx="2.5"
       width={Math.max(0, x(phase.end) - x(phase.start) - 2.5)} className={phase.flowGps > 0 ? 'phase phase-pour' : 'phase'}
       data-active={phase.start >= activeStart && phase.start < activeEnd || undefined} />)}
-    {!mini && guide.reminders.map(({ sec, text }, index) => <line key={index} className="reminder-mark"
-      data-active={activeReminder === index || undefined}
-      x1={x(sec)} x2={x(sec)} y1={timelineY - 3} y2={timelineY + 7}>
+    {!mini && guide.reminders.map(({ sec, text }, index) => <line key={index}
+      {...reminderMarker(x(sec), timelineY + 2.5, activeReminder === index)}>
       <title>{text}</title>
     </line>)}
     {!mini && guide.pours.map((point, i) => {
