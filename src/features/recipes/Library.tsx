@@ -1,3 +1,4 @@
+import { Notice } from '../../ui/components/Notice'
 import { useRef, useState } from 'react'
 import type { RecipeRow } from '../../storage/recipes'
 import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/recipe'
@@ -80,7 +81,7 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
       }} />
     </div>
     <p className="muted library-hint">브라우저 데이터를 지우면 레시피가 삭제될 수 있습니다. JSON으로 백업할 수 있습니다.</p>
-    {!menu && notice && <p className={notice.error ? 'notice notice--error' : 'notice'} role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
+    {!menu && notice && <Notice tone={notice.error ? 'error' : 'neutral'}>{notice.message}</Notice>}
     {menu && <Sheet key={confirmingDelete ? 'delete' : 'menu'} title={confirmingDelete ? '레시피 삭제' : menu.recipe.name}
       description={confirmingDelete ? `‘${menu.recipe.name}’ 레시피를 이 기기에서 삭제합니다.` : undefined}
       dismissDisabled={pending}
@@ -96,7 +97,7 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
           <Button variant="row" disabled={pending} onClick={() => { downloadRecipe(menu.recipe); setMenu(undefined) }}>JSON 내보내기</Button>
           <Button variant="row" tone="danger" disabled={pending} onClick={() => { setNotice(undefined); setConfirmingDelete(true) }}>삭제</Button>
         </div>}
-      {notice && <p className="notice notice--error" role="alert">{notice.message}</p>}
+      {notice && <Notice tone="error">{notice.message}</Notice>}
     </Sheet>}
   </section>
 }

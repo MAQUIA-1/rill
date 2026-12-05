@@ -83,7 +83,7 @@ test('mobile Mock brew, guide toggle, 53-second live window and manual completio
   await openBrew(page)
   const chart = page.getByRole('img', { name: /누적 물량/ })
   const controls = page.locator('.brew-actions')
-  assert.equal((await controls.textContent()).trim(), '')
+  await controls.getByText('저울 연결', { exact: true }).waitFor()
   assert.equal(await controls.getByRole('button', { name: '저울 연결', exact: true }).locator('.icon-bluetooth').count(), 1)
   assert.equal(await page.getByTestId('weight').textContent(), '—')
   await page.waitForFunction(() => document.querySelector('[data-actual]').getAttribute('d') === '')
@@ -209,6 +209,41 @@ test('mobile Mock brew, guide toggle, 53-second live window and manual completio
   assert.deepEqual(errors, [])
 })
 
+test('a disconnected brew distinguishes the last weight from unavailable flow and resumes on reconnect', async (t) => {
+  const ctx = await context(t, { reducedMotion: 'reduce' })
+  const page = await ctx.newPage()
+  await openBrew(page)
+  await page.clock.install()
+  await connectMockForManualStart(page)
+  await page.getByRole('button', { name: '추출 시작', exact: true }).click()
+  await page.clock.fastForward(2400)
+  await page.clock.runFor(350)
+  const flow = page.locator('.flow-value > span').first()
+  const gauge = page.locator('.flow-gauge ellipse')
+  const endpoint = page.locator('[data-endpoint]')
+  assert.ok(Number(await flow.textContent()) > 0)
+  assert.equal(await gauge.getAttribute('visibility'), 'visible')
+  const manage = async () => {
+    await page.getByRole('button', { name: '설정', exact: true }).click()
+    await page.getByRole('dialog', { name: '설정' }).getByRole('button', { name: /^저울 관리/ }).click()
+    return page.getByRole('dialog', { name: '저울 연결', exact: true })
+  }
+  const scale = await manage()
+  await scale.getByRole('button', { name: '연결 해제' }).click()
+  await scale.getByRole('button', { name: '닫기' }).click()
+  await page.getByText('마지막 무게', { exact: true }).waitFor()
+  assert.ok(Number(await page.getByTestId('weight').textContent()) > 0)
+  assert.equal(await flow.textContent(), '—')
+  await page.waitForFunction(() => document.querySelector('.flow-gauge ellipse').getAttribute('visibility') === 'hidden'
+    && document.querySelector('[data-endpoint]').getAttribute('data-state') === 'stale')
+  await (await manage()).getByRole('button', { name: 'Mock 저울 연결' }).click()
+  await page.clock.runFor(500)
+  await page.getByText('추출 중', { exact: true }).waitFor()
+  assert.ok(Number(await flow.textContent()) > 0)
+  assert.equal(await gauge.getAttribute('visibility'), 'visible')
+  assert.equal(await endpoint.getAttribute('data-state'), 'live')
+})
+
 test('pour detection is on by default, can be cancelled and remembers when disabled', async (t) => {
   const ctx = await context(t, { reducedMotion: 'reduce' })
   const page = await ctx.newPage()
@@ -326,7 +361,7 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   const preview = profile.getByRole('img', { name: '레시피 누적 물량 미리보기' })
   const plot = await preview.evaluate((svg) => {
     const right = svg.querySelector('.grid-line').x2.baseVal.value
-    const curve = svg.querySelector('.actual-line')
+    const curve = svg.querySelector('.profile-line')
     const timeline = [...svg.querySelectorAll('.phase')].at(-1)
     return {
       edge: svg.viewBox.baseVal.width - right,
@@ -342,7 +377,8 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   const dose = page.getByLabel('원두량 · g')
   await dose.fill('')
   await page.getByRole('button', { name: '저장' }).click()
-  await page.getByRole('alert').getByText('표시된 입력값을 확인하세요.').waitFor()
+  await page.getByText('값을 입력하세요.', { exact: true }).waitFor()
+  assert.equal(await dose.evaluate((input) => input === document.activeElement), true)
   await dose.fill('20')
   const ratio = profile.getByLabel('브루잉 비율')
   const total = profile.getByLabel('총 물량')
@@ -411,6 +447,10 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await reminderContent.fill(reminderText)
   await page.getByRole('button', { name: '저장', exact: true }).click()
   await page.getByText('값을 입력하세요.', { exact: true }).waitFor()
+  assert.equal(await reminderTime.evaluate((input) => {
+    const { top, bottom } = input.closest('.field').getBoundingClientRect()
+    return input === document.activeElement && top >= 0 && bottom <= innerHeight
+  }), true)
   await reminderContent.focus()
   assert.ok((await reminderContent.boundingBox()).height > compactHeight)
   assert.equal(await reminderPreview.isVisible(), false)
@@ -639,8 +679,14 @@ test('shared Korean recipe preview, copy, JSON export/import and offline launch 
   assert.equal(new URL(manifest.data.start_url, manifest.url).href, base)
   assert.equal(manifest.data.name, 'rill')
   assert.equal(manifest.data.display, 'standalone')
-  assert.equal(manifest.data.theme_color, '#15191C')
-  assert.equal(manifest.data.background_color, '#15191C')
+  const theme = await page.evaluate(() => ({
+    canvas: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim(),
+    meta: document.querySelector('meta[name="theme-color"]').content,
+  }))
+  assert.match(theme.canvas, /^#[\da-f]{6}$/i)
+  assert.equal(theme.meta, theme.canvas)
+  assert.equal(manifest.data.theme_color, theme.canvas)
+  assert.equal(manifest.data.background_color, theme.canvas)
   assert.deepEqual(manifest.data.icons.map(({ purpose, sizes }) => [purpose, sizes]), [
     ['any', '192x192'], ['any', '512x512'], ['maskable', '512x512'],
   ])

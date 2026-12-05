@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react'
 import type { BrewEngine, Point } from '../../core/brew/engine'
 import type { Guide } from '../../core/recipe/recipe'
 import { animateVisible, spring } from '../motion/animation'
+import { measurementDisplay } from './measurement'
 
 const left = 5
 const center = 75
@@ -32,7 +33,6 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide, review }: { en
     const node = svg.current!
     const membrane = node.querySelector('path')!
     const core = node.querySelector('ellipse')!
-    const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const actual = { position: center, velocity: 0 }
     let halfRange = rangeStep
     let max = 10
@@ -40,7 +40,7 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide, review }: { en
     let last = 0
     let hadReading = false
     let stage = engine.snapshot().stage
-    const animation = animateVisible(node, (now) => {
+    const animation = animateVisible(node, (now, reduced) => {
       const current = engine.snapshot()
       if (current.stage !== stage && current.stage === 'brewing') {
         halfRange = rangeStep
@@ -49,9 +49,8 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide, review }: { en
       }
       stage = current.stage
       const elapsed = engine.elapsed(now)
-      const available = (stage === 'finished' || current.scale.kind === 'ready') && !current.overloaded
       const historical = selection.current
-      const flow = historical !== undefined ? historical?.flowGps : available ? current.reading?.flowGps : undefined
+      const flow = measurementDisplay(current, historical).flowGps
       const reference = stage === 'finished' || !guide ? undefined
         : guide.phases.find((phase) => elapsed >= phase.start && elapsed < phase.end)?.flowGps ?? 0
       const track = reference === undefined ? flatTrack : centeredTrack
@@ -71,7 +70,7 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide, review }: { en
       }
       const dt = Math.min(0.045, (now - (last || now)) / 1000)
       last = now
-      spring(actual, position, dt, motion.matches || historical !== undefined || !hadReading || flow === undefined)
+      spring(actual, position, dt, reduced || historical !== undefined || !hadReading || flow === undefined)
       hadReading = flow !== undefined
 
       const stretch = 1 + Math.min(0.24, Math.abs(actual.velocity) / 450)

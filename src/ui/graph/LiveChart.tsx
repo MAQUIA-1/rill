@@ -2,6 +2,7 @@ import { memo, useEffect, useId, useRef, type PointerEvent } from 'react'
 import type { BrewEngine, Point } from '../../core/brew/engine'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
 import { animateVisible } from '../motion/animation'
+import { measurementDisplay } from './measurement'
 import { CHART_WIDTH, formatTime, LIVE_SECONDS, liveWeightRange, overviewWeightRange, plot, projectX, samplePath, viewport, WEIGHT_LABEL_INSET, weightTickStep, type View } from './projection'
 
 type Review = { sec?: number; point?: Point; duration: number; seek: (sec: number) => void }
@@ -66,7 +67,6 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
     const endpoint = node.querySelector<SVGGElement>('[data-endpoint]')!
     const needle = node.querySelector<SVGLineElement>('[data-needle]')!
     const clock = node.querySelector<SVGTextElement>('[data-clock]')!
-    const motion = matchMedia('(prefers-reduced-motion: reduce)')
     let zoom = Number(options.current.overview)
     let from = zoom
     let goal = zoom
@@ -77,7 +77,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
     let previousTail: Point | undefined
     let displayedWeight: number | undefined
     let wasLive = false
-    const animation = animateVisible(node, (now) => {
+    const animation = animateVisible(node, (now, reduced) => {
       const { width, right, bottom: plotBottom } = chartBox.current
       const { guide: model, showGuide, overview, review } = options.current
       const guide = showGuide ? model : undefined
@@ -89,7 +89,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       last = now
       const next = Number(overview)
       if (next !== goal) { from = zoom; goal = next; changed = now }
-      const progress = motion.matches ? 1 : Math.min(1, (now - changed) / 300)
+      const progress = reduced ? 1 : Math.min(1, (now - changed) / 300)
       zoom = from + (goal - from) * (1 - (1 - progress) ** 3)
       const timelineEnd = guide ? guideTimelineEnd(guide) : model?.duration ?? 0
       const cursorSec = review?.sec ?? elapsed
@@ -100,7 +100,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       const blend = (key: 'min' | 'max') => (live?.[key] ?? 0) * (1 - zoom) + (full?.[key] ?? 0) * zoom
       const targetLow = blend('min')
       const targetHigh = blend('max')
-      const rangeEase = motion.matches ? 1 : 1 - Math.exp(-dt / 180)
+      const rangeEase = reduced ? 1 : 1 - Math.exp(-dt / 180)
       const approach = (from: number, to: number) => Math.abs(from - to) < 0.05 ? to : from + (to - from) * rangeEase
       const low = approach(range?.min ?? targetLow, targetLow)
       const high = approach(range?.max ?? targetHigh, targetHigh)
@@ -110,7 +110,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       const tailVisible = tail && tail.elapsedSec >= view.leftSec && tail.elapsedSec <= view.leftSec + view.span
       const visibleLow = tailVisible && measured !== undefined ? Math.min(low, measured) : low
       const visibleHigh = tailVisible && measured !== undefined ? Math.max(high, measured) : high
-      const ease = motion.matches ? 1 : 1 - Math.exp(-dt / 60)
+      const ease = reduced ? 1 : 1 - Math.exp(-dt / 60)
       const x = (sec: number) => projectX(view, sec, { left: plot.left, right })
       const y = (g: number) => plotBottom - (g - visibleLow) / (visibleHigh - visibleLow) * (plotBottom - plot.top)
       const cursor = zoom === 0 ? (plot.left + right) / 2 : x(cursorSec)
@@ -166,15 +166,15 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         }]
       }))
       set(line, { d: samplePath(engine.samples, view, elapsed, y, x) })
-      const current = state.stage === 'brewing' && state.scale.kind === 'ready' && !state.overloaded
       const reviewing = review?.sec !== undefined
+      const measurement = measurementDisplay(state, reviewing ? review.point ?? null : undefined).kind
+      const current = state.stage === 'brewing' && measurement === 'current'
       const marker = reviewing ? review.point : tail
-      const stale = !reviewing && (state.stage === 'brewing' ? !current : !!state.endedWith)
       if (marker) {
         const measured = marker.sample.weightG
         const previous = displayedWeight ?? measured
         const discontinuity = marker !== previousTail && marker.breakBefore
-        const snap = !current || !wasLive || motion.matches || discontinuity || Math.abs(previous - measured) < 0.01
+        const snap = !current || !wasLive || reduced || discontinuity || Math.abs(previous - measured) < 0.01
         displayedWeight = snap ? measured : previous + (measured - previous) * ease
         const endpointX = current || reviewing ? cursor : x(marker.elapsedSec)
         if (endpointX >= plot.left && endpointX <= right) {
@@ -182,7 +182,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
           set(endpoint, {
             transform: `translate(${endpointX} ${y(endpointWeight)})`,
             visibility: 'visible',
-            'data-state': current ? 'live' : stale ? 'stale' : 'settled',
+            'data-state': current ? 'live' : measurement === 'last' ? 'stale' : 'settled',
           })
         } else set(endpoint, { visibility: 'hidden', 'data-state': 'settled' })
       } else {

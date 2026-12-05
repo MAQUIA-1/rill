@@ -1,0 +1,34 @@
+.live-chart-area {
+  position: relative;
+  flex: 1 0 214px;
+}
+.live-chart { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.chart-scrubber { position: absolute; inset: 36px min(2%, 8px) 12px; cursor: ew-resize; touch-action: pan-y; }
+.chart-scrubber[data-mode="pan"] { cursor: grab; }
+.chart-scrubber[data-mode="pan"]:active { cursor: grabbing; }
+.chart-scrubber:focus-visible { outline-offset: 1px; border-radius: 8px; }
+.live-chart text, .profile-preview text { fill: var(--text-secondary); font-size: 10.5px; }
+.chart-weight-labels { stroke: var(--canvas); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke fill; }
+.live-chart .chart-clock { fill: var(--text-primary); font-size: 26px; font-weight: 470; letter-spacing: -.032em; }
+.grid-line { fill: none; stroke: var(--grid); stroke-width: .8; }
+.grid-line.vertical { stroke-width: .6; opacity: .63; }
+.guide-line { fill: none; stroke: var(--guide); stroke-width: 1.45; stroke-dasharray: 3 5; stroke-linejoin: round; stroke-linecap: round; }
+.actual-line, .profile-line { fill: none; stroke: var(--accent); stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round; }
+.actual-endpoint { pointer-events: none; }
+.actual-point { fill: var(--accent); stroke: none; }
+.actual-endpoint[data-state="stale"] .actual-point { fill: var(--text-secondary); }
+.actual-pulse { fill: var(--accent); opacity: 0; transform-origin: 0 0; }
+.actual-endpoint[data-state="live"] .actual-pulse { animation: point-pulse 2.8s ease-out infinite; }
+@keyframes point-pulse {
+  from { opacity: .17; transform: scale(1); }
+  75%, to { opacity: 0; transform: scale(2.9); }
+}
+.playhead { stroke: var(--accent); stroke-opacity: .36; stroke-width: 1; }
+.phase { fill: var(--grid); transition: fill var(--duration-control) var(--ease-control); }
+.phase-pour { fill: var(--phase-pour); }
+.phase-active { fill: var(--phase-active); }
+.reminder-mark { stroke: var(--text-secondary); stroke-width: 1.3; stroke-linecap: round; }
+.profile-preview { width: 100%; margin-block: var(--space-4) var(--space-2); }
+.preview-point { fill: var(--accent); }
+.mini-profile { width: clamp(58px, 23vw, 105px); flex: none; }
+.mini-line { stroke-width: 1.8; }

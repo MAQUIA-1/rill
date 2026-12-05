@@ -1,3 +1,4 @@
+import { Notice } from '../../ui/components/Notice'
 import { Sheet } from '../../ui/components/Sheet'
 import { Button } from '../../ui/components/Button'
 import type { ScaleStatus } from '../../core/scale/types'
@@ -30,14 +31,14 @@ export function ScaleSheet({ status, current, busy, supportsDot, active, problem
         <p className="muted">{[status.kind === 'stale' ? '측정 갱신 지연' : '연결됨', deviceInfo,
           status.batteryPercent !== undefined ? `배터리 ${status.batteryPercent}%` : ''].filter(Boolean).join(' · ')}</p>
       </div>
-      <Button disabled={busy} onClick={disconnect}>연결 해제</Button>
+      <Button busy={busy} onClick={disconnect}>연결 해제</Button>
     </div>}
-    {message && <p className={failed ? 'notice notice--error' : 'notice'} role={failed ? 'alert' : 'status'}>{message}</p>}
+    {message && <Notice tone={failed ? 'error' : 'neutral'}>{message}</Notice>}
     {(showDot || showMock) && <div className="actions">
-      {showDot && <Button variant="primary" disabled={busy} onClick={() => choose('dot')}>
+      {showDot && <Button variant="primary" busy={busy} onClick={() => choose('dot')}>
         {current === 'dot' && status.kind === 'stale' ? 'Bluetooth 저울 재연결' : 'Bluetooth 저울 연결'}
       </Button>}
-      {showMock && <Button variant={showDot || connected ? 'secondary' : 'primary'} disabled={busy} onClick={() => choose('mock')}>
+      {showMock && <Button variant={showDot || connected ? 'secondary' : 'primary'} busy={busy} onClick={() => choose('mock')}>
         {current === 'mock' && status.kind === 'stale' ? 'Mock 저울 재연결' : 'Mock 저울 연결'}
       </Button>}
     </div>}

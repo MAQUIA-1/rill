@@ -6,10 +6,12 @@
   --text-primary: #E8EDEC;
   --text-secondary: #8C9699;
   --accent: #CAFCE8;
+  --selection: color-mix(in srgb, var(--accent) 5%, var(--canvas));
   --action: #DAE6E3;
   --action-hover: #EDF6F3;
   --border: #414C50;
-  --border-hover: #69777B;
+  --border-control: #687578;
+  --border-hover: #8C9699;
   --danger: #E7A896;
   --danger-hover: #F4C1B3;
   --danger-surface-hover: #392A28;
@@ -27,6 +29,7 @@
   --type-body: 16px;
   --type-section: 17px;
   --type-title: 19px;
+  --type-heading: 24px;
   --weight-medium: 550;
 
   --space-1: 4px;
@@ -36,6 +39,7 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-7: 28px;
+  --space-8: 32px;
 
   --app-width: 520px;
   --control-size: 44px;

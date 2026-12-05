@@ -1,3 +1,4 @@
+import { Notice } from '../ui/components/Notice'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { BrewEngine, sessionActive } from '../core/brew/engine'
 import { DotDriver, verifiedDotProfile } from '../core/scale/drivers/dot'
@@ -92,7 +93,7 @@ export function App() {
   }
 
   return <main className="app-shell">
-    {storageError && <p role="alert" className="notice notice--error">레시피 저장소 오류 · {storageError}</p>}
+    {storageError && <Notice tone="error">레시피 저장소 오류 · {storageError}</Notice>}
     {!active && importing
       ? <ImportRecipe key={hash} {...importing} cancel={cancelImport} save={async (recipe) => {
         if (loading) throw new Error('레시피 저장소를 여는 중입니다.')

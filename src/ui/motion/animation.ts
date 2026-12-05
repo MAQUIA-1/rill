@@ -1,12 +1,13 @@
-export function animateVisible(node: Element, draw: (now: number) => boolean) {
+export function animateVisible(node: Element, draw: (now: number, reduced: boolean) => boolean) {
   let visible = true
   let frame = 0
+  const media = matchMedia('(prefers-reduced-motion: reduce)')
   const invalidate = () => {
     if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick)
   }
   const tick = (now: number) => {
     frame = 0
-    if (draw(now)) invalidate()
+    if (draw(now, media.matches)) invalidate()
   }
   const check = () => {
     if (!visible || document.hidden) {
@@ -20,7 +21,6 @@ export function animateVisible(node: Element, draw: (now: number) => boolean) {
   })
   observer.observe(node)
   document.addEventListener('visibilitychange', check)
-  const media = matchMedia('(prefers-reduced-motion: reduce)')
   media.addEventListener('change', check)
   invalidate()
   return {

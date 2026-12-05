@@ -16,7 +16,7 @@ export function ProfilePreview({ guide, mini = false }: { guide: Guide; mini?: b
     role={mini ? undefined : 'img'} aria-hidden={mini || undefined} aria-label={mini ? undefined : '레시피 누적 물량 미리보기'}>
     {levels.map((g) => <line key={g} x1={left} x2={right} y1={y(g)} y2={y(g)} className="grid-line" />)}
     <path d={guide.points.map((point, i) => `${i ? 'L' : 'M'}${x(point.sec)} ${y(point.weightG)}`).join('')}
-      className={mini ? 'actual-line mini-line' : 'actual-line'} />
+      className={mini ? 'profile-line mini-line' : 'profile-line'} />
     {!mini && guide.phases.map((phase, index) => <rect key={index} x={x(phase.start)} y="190" height="5" rx="2.5"
       width={Math.max(0, x(phase.end) - x(phase.start) - 2.5)} className={phase.flowGps > 0 ? 'phase phase-pour' : 'phase'} />)}
     {!mini && guide.reminders.map(({ sec, text }, index) => <line key={index} className="reminder-mark" x1={x(sec)} x2={x(sec)} y1="187" y2="197">

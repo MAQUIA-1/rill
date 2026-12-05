@@ -1,7 +1,9 @@
 import { WebBluetoothTransport } from '../../core/scale/transport/webBluetooth'
 import { dotGatt, dotInformation } from '../../core/scale/protocols/timemore/device'
 import { encodeFrame, FrameStream, measurement, type CrcMode } from '../../core/scale/protocols/timemore/codec'
+import { iconPaths } from '../../ui/components/iconPaths'
 
+document.querySelector('[data-back-icon]')?.setAttribute('d', iconPaths.back)
 const status = document.querySelector<HTMLElement>('#status')!
 const log = document.querySelector<HTMLElement>('#log')!
 const crc = document.querySelector<HTMLSelectElement>('#crc')!
@@ -31,6 +33,7 @@ function setControls() {
 }
 
 function showStatus(message: string, error = false) {
+  status.setAttribute('role', error ? 'alert' : 'status')
   status.classList.toggle('notice--error', error)
   status.textContent = message
 }

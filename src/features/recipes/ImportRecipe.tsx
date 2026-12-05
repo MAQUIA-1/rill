@@ -1,6 +1,7 @@
+import { Notice } from '../../ui/components/Notice'
 import { useState } from 'react'
 import { deriveGuide, describeRecipe, formatNumber, type Recipe } from '../../core/recipe/recipe'
-import { ProfilePreview } from '../../ui/graph/ProfilePreview'
+import { RecipeProfile } from './RecipeProfile'
 import { Button } from '../../ui/components/Button'
 import { ScreenHeader } from '../../ui/components/ScreenHeader'
 
@@ -25,27 +26,21 @@ export function ImportRecipe({ recipe, problem, cancel, save }: {
 
   return <section className="recipe-import" aria-label="레시피 가져오기">
     <ScreenHeader title="레시피 가져오기" backLabel="가져오기 취소" back={cancel} disabled={pending}>
-      {recipe && <Button variant="primary" disabled={pending} onClick={() => void saveCopy()}>복사본 저장</Button>}
+      {recipe && <Button variant="primary" busy={pending} onClick={() => void saveCopy()}>{pending ? '저장 중' : '복사본 저장'}</Button>}
     </ScreenHeader>
-    {problem && <p className="notice notice--error" role="alert">{problem}</p>}
-    {error && <p className="notice notice--error" role="alert">{error}</p>}
+    {problem && <Notice tone="error">{problem}</Notice>}
+    {error && <Notice tone="error">{error}</Notice>}
     {recipe && guide && <>
       <h2 className="import-name">{recipe.name}</h2>
       <p className="muted">{describeRecipe(recipe)}</p>
-      <section className="editor-section editor-profile">
-        <div className="editor-profile-heading">
-          <h2>추출 프로파일</h2>
-          <p className="import-total"><span>총 물량</span> {formatNumber(guide.totalG)} g</p>
-        </div>
-        <ProfilePreview guide={guide} />
-      </section>
-      {!!guide.reminders.length && <section className="editor-section">
+      <RecipeProfile guide={guide} />
+      {!!guide.reminders.length && <section className="screen-section">
         <h2>리마인더</h2>
         <ul className="import-reminders">
           {guide.reminders.map(({ sec, text }, index) => <li key={index}><span>{formatNumber(sec, 3)}초</span><span>{text}</span></li>)}
         </ul>
       </section>}
-      {recipe.prepNote && <section className="editor-section">
+      {recipe.prepNote && <section className="screen-section">
         <h2>준비 메모</h2>
         <p className="import-note">{recipe.prepNote}</p>
       </section>}

@@ -2,11 +2,13 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import { sessionActive, type BrewEngine } from '../../core/brew/engine'
 import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/recipe'
 import { ConfirmActions } from '../../ui/components/ConfirmActions'
+import { Notice } from '../../ui/components/Notice'
 import { Button, IconButton } from '../../ui/components/Button'
 import { Sheet } from '../../ui/components/Sheet'
 import { Icon } from '../../ui/components/Icon'
 import { LiveChart } from '../../ui/graph/LiveChart'
 import { FlowGauge } from '../../ui/graph/FlowGauge'
+import { measurementDisplay } from '../../ui/graph/measurement'
 import { BrewSettingsSheet } from '../settings/BrewSettingsSheet'
 import { ScaleSheet } from '../settings/ScaleSheet'
 import { BrewReminder } from './BrewReminder'
@@ -44,19 +46,18 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   const canReview = finished && duration > 0 && !!engine.lastMeasuredPoint
   const reviewing = canReview && reviewSec !== undefined
   const reviewPoint = reviewing ? engine.measurementAt(reviewSec) : undefined
-  const reading = reviewing ? reviewPoint : state.reading
-  const stale = !reviewing && !!reading && (finished ? !!state.endedWith : state.scale.kind !== 'ready')
-  const flow = !reviewing && state.overloaded ? undefined : reading?.flowGps
+  const reviewReading = reviewing ? reviewPoint ?? null : undefined
+  const { kind: measurement, weightG, flowGps } = measurementDisplay(state, reviewReading)
   const linkStatus = state.scale.message || {
     ready: '',
     unsupported: '',
     connecting: '저울 연결 중',
-    disconnected: stale ? '연결 끊김 · 마지막 측정값' : brewing ? '연결 끊김' : '',
+    disconnected: measurement === 'last' || brewing ? '연결 끊김' : '',
     stale: '측정 갱신 지연',
     error: '저울 연결 오류',
   }[state.scale.kind]
   const endStatus = state.endedWith === 'overload' ? '완료 시 저울 과부하'
-    : state.endedWith === 'stale' ? '완료 시 측정 중단 · 마지막 측정값' : ''
+    : state.endedWith === 'stale' ? '완료 시 측정 중단' : ''
   const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? '저울 과부하' : ''))
     || (armed ? '붓기 감지 대기 중' : state.zeroShift ? '영점 또는 무게 급변 감지' : state.negative ? '음수 무게 감지' : '')
     || (finished ? '추출 완료' : brewing ? '추출 중' : '')
@@ -69,6 +70,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
     : ready ? detectPour ? '붓기 감지 대기 시작' : '추출 시작'
     : connecting ? '저울 연결 중' : awaitingSample ? '첫 측정 대기 중' : '저울 연결'
   const primaryIcon = armed ? 'close' : brewing ? 'finish' : finished ? 'reset' : ready ? 'play' : 'bluetooth'
+  const showPrimaryLabel = !ready && !active && !finished
   const viewLabel = overview ? '확대 보기' : '전체 보기'
   const canChangeView = brewing || finished || (showGuide && !!guide)
 
@@ -122,18 +124,19 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
       <IconButton icon="settings" label="설정" aria-haspopup="dialog" onClick={() => setSheet('settings')} />
     </header>
     <div className="metrics">
-      <div className={stale ? 'stale' : ''}>
-        <div className="label">무게</div>
-        <div className="weight"><span data-testid="weight">{reading ? reading.sample.weightG.toFixed(1) : '—'}</span><span className="unit">g</span></div>
+      <div data-measurement={measurement}>
+        <div className="label">{measurement === 'last' ? '마지막 무게' : '무게'}</div>
+        <div className="weight"><span data-testid="weight">{weightG?.toFixed(1) ?? '—'}</span><span className="unit">g</span></div>
       </div>
-      <div className={stale ? 'stale' : ''}>
+      <div>
         <div className="flow-reading">
-          <span className="label">유량</span><div className="flow-value"><span>{flow === undefined ? '—' : flow.toFixed(1)}</span><span className="unit">g/s</span></div>
+          <span className="label">유량</span><div className="flow-value"><span>{flowGps?.toFixed(1) ?? '—'}</span><span className="unit">g/s</span></div>
         </div>
-        <FlowGauge engine={engine} guide={showGuide ? guide : undefined} review={reviewing ? reviewPoint ?? null : undefined} />
+        <FlowGauge engine={engine} guide={showGuide ? guide : undefined} review={reviewReading} />
       </div>
     </div>
-    {status && <p className={`brew-status${error || state.scale.kind === 'error' ? ' notice--error' : ''}`} role="status">{status}</p>}
+    {status && <Notice className="brew-status"
+      tone={error || state.scale.kind === 'error' ? 'error' : measurement === 'last' || state.overloaded ? 'warning' : 'neutral'}>{status}</Notice>}
     <LiveChart engine={engine} guide={guide} showGuide={showGuide} overview={overview}
       review={canReview ? { sec: reviewSec, point: reviewPoint, duration, seek } : undefined} />
     {reminders?.length ? <BrewReminder engine={engine} reminders={reminders} meta={meta} />
@@ -148,8 +151,9 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
           disabled={state.tarePending || state.overloaded}
           onClick={() => { setError(''); void engine.tare().catch((cause: Error) => setError(cause.message)) }} />}
       <Button variant="primary" className="brew-primary" aria-label={primaryLabel} title={primaryLabel}
-        disabled={connecting || awaitingSample || (ready && (state.tarePending || state.overloaded))} onClick={primary}>
+        busy={connecting || awaitingSample} disabled={ready && (state.tarePending || state.overloaded)} onClick={primary}>
         <Icon name={primaryIcon} />
+        {showPrimaryLabel && <span>{primaryLabel}</span>}
       </Button>
       {canChangeView && <IconButton className="brew-viewport" icon={overview ? 'live' : 'overview'}
         label={viewLabel} onClick={() => setView(!overview)} />}

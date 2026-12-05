@@ -1,3 +1,4 @@
+import { Notice } from '../ui/components/Notice'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { useRef, useState } from 'react'
 import { ConfirmActions } from '../ui/components/ConfirmActions'
@@ -36,11 +37,11 @@ export function UpdatePrompt({ engine, active, finished, editing }: { engine: Br
 
   if ((!needRefresh && !activated) || active || editing || dismissed) return null
   return <div className="actions update-prompt">
-    <span className={error ? 'notice--error' : undefined} role={error ? 'alert' : 'status'}>{error || 'rill 업데이트 가능'}</span>
-    <Button disabled={applying} onClick={() => {
+    <Notice tone={error ? 'error' : 'neutral'}>{error || 'rill 업데이트 가능'}</Notice>
+    <Button busy={applying} onClick={() => {
       if (finished) setConfirming(true)
       else applyUpdate()
-    }}>적용</Button>
+    }}>{applying ? '적용 중' : '적용'}</Button>
     <Button variant="quiet" disabled={applying} onClick={() => setDismissed(true)}>나중에</Button>
     {finished && confirming && <Sheet title="업데이트 적용" description="업데이트하면 완료한 추출이 지워집니다." close={() => setConfirming(false)}
       footer={<ConfirmActions label="적용" tone="danger" cancel={() => setConfirming(false)} confirm={applyUpdate} />} />}
