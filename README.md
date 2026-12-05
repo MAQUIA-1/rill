@@ -2,7 +2,7 @@
 
 <img src="public/rill-192.png" alt="rill app icon" width="80" height="80">
 
-A pour-over coffee PWA with live weight and flow charts and recipe guidance.
+A pour-over PWA for Bluetooth coffee scales, with a live chart that shows weight and flow alongside a recipe guide.
 
 **[Try rill on GitHub Pages](https://maquia-1.github.io/rill/)**
 
