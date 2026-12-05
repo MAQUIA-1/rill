@@ -79,13 +79,20 @@
 .brew-tare { grid-column: 1; grid-row: 1; justify-self: start; }
 .brew-viewport { grid-column: 3; grid-row: 1; justify-self: end; }
 .recipe-row { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
-.recipe-row-main { padding: var(--space-3) var(--space-2); flex: 1; }
-.recipe-row-main.free-brew { padding-inline-end: calc(var(--control-size) + var(--space-2)); }
-.recipe-row-main .icon, .detail-row .icon { width: 14px; height: 14px; }
-.recipe-row-main .icon-check { color: var(--accent); }
-.recipe-row-main .icon-chevron, .detail-row .icon-chevron { transform: rotate(-90deg); }
-.recipe-row-main span { min-width: 0; flex: 1; }
-.recipe-row-main strong { font-size: var(--type-section); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.recipe-row-main { position: relative; padding: var(--space-3); flex: 1; }
+.recipe-row-main[aria-current="true"] { background: color-mix(in srgb, var(--accent) 5%, var(--canvas)); }
+.recipe-row-main[aria-current="true"]::before {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-start: 0;
+  width: 2px;
+  height: var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  content: '';
+}
+.recipe-row-main > span { min-width: 0; flex: 1; }
+.recipe-row-main strong { font-size: var(--type-section); font-weight: var(--weight-medium); word-break: keep-all; overflow-wrap: anywhere; }
 .recipe-row-main small { display: block; color: var(--text-secondary); font-size: var(--type-label); margin-top: 5px; }
 .mini-profile { width: clamp(58px, 23vw, 105px); flex: none; }
 .mini-line { stroke-width: 1.8; }
@@ -189,6 +196,7 @@
 .import-note { margin-block-start: var(--space-2); white-space: pre-wrap; }
 .recipe-import > .notice + .import-name { margin-block-start: var(--space-4); }
 .detail-row { justify-content: space-between; }
+.detail-row .icon-chevron { width: 14px; height: 14px; transform: rotate(-90deg); }
 .settings-toggles .toggle-row { padding-inline: var(--space-2); }
 .detail-row small, .scale-device .muted { display: block; margin-block-start: var(--space-1); font-size: var(--type-meta); color: var(--text-secondary); }
 .scale-device { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

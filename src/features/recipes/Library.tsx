@@ -4,7 +4,6 @@ import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/reci
 import { FILE_LIMIT, parseRecipeJSON } from '../../core/recipe/share'
 import { ConfirmActions } from '../../ui/components/ConfirmActions'
 import { Button, IconButton } from '../../ui/components/Button'
-import { Icon } from '../../ui/components/Icon'
 import { ScreenHeader } from '../../ui/components/ScreenHeader'
 import { Sheet } from '../../ui/components/Sheet'
 import { ProfilePreview } from '../../ui/graph/ProfilePreview'
@@ -53,15 +52,14 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
     </ScreenHeader>
     <div className="recipe-list">
       <div className="recipe-row">
-        <Button variant="row" className="recipe-row-main free-brew" aria-current={selectedId === undefined || undefined} onClick={() => select()}>
-          <span>자유 추출</span><Icon name={selectedId === undefined ? 'check' : 'chevron'} />
+        <Button variant="row" className="recipe-row-main" aria-current={selectedId === undefined || undefined} onClick={() => select()}>
+          <strong>자유 추출</strong>
         </Button>
       </div>
       {rows.map((row) => <div className="recipe-row" key={row.id}>
         <Button variant="row" className="recipe-row-main" aria-current={row.id === selectedId || undefined} onClick={() => select(row.id)}>
           <span><strong>{row.recipe.name}</strong><small>{describeRecipe(row.recipe)}</small></span>
           <ProfilePreview guide={deriveGuide(row.recipe)} mini />
-          <Icon name={row.id === selectedId ? 'check' : 'chevron'} />
         </Button>
         <IconButton icon="more" label={`${row.recipe.name} 메뉴`} aria-haspopup="dialog"
           onClick={() => { setNotice(undefined); setMenu(row) }} />
