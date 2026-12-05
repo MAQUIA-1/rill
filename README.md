@@ -4,6 +4,8 @@
 
 **English** · [한국어](README.ko.md)
 
+[![CI status](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages deployment status](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
+
 rill is a mobile web app for pour-over coffee. It plots live weight and flow rate alongside a recipe guide.
 
 **[Try rill on GitHub Pages](https://maquia-1.github.io/rill/)**
