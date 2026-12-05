@@ -13,6 +13,7 @@ import { FlowGauge } from '../../ui/graph/FlowGauge'
 import { measurementDisplay } from '../../ui/graph/measurement'
 import { BrewSettings } from '../settings/BrewSettings'
 import { ScaleConnection } from '../settings/ScaleConnection'
+import { InstallPrompt } from '../../pwa/InstallPrompt'
 import { BrewReminder } from './BrewReminder'
 
 export function BrewView({ engine, selected, showGuide, setGuide, detectPour, setDetectPour, openLibrary, connect, disconnect }: {
@@ -174,5 +175,6 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
             active={active} choose={(kind) => void connectionAction(() => connect(kind), true)}
             disconnect={() => void connectionAction(disconnect, false)} />}
     </Sheet>}
+    <InstallPrompt eligible={!sheet && state.stage === 'idle' && !busy} />
   </section>
 }

@@ -53,6 +53,35 @@ async function openBrew(page) {
   await page.getByRole('button', { name: 'Select recipe · Daily brew' }).waitFor()
 }
 
+test('Android Chrome offers installation once per tab and opens the native prompt on click', async (t) => {
+  const ctx = await context(t, { serviceWorkers: 'block' })
+  const page = await ctx.newPage()
+  await openBrew(page)
+  const offerInstall = () => page.evaluate(() => !window.dispatchEvent(Object.assign(
+    new Event('beforeinstallprompt', { cancelable: true }), {
+      async prompt() { document.documentElement.dataset.installActivation = String(navigator.userActivation.isActive) },
+    },
+  )))
+  const sheet = page.getByRole('dialog', { name: 'Install rill' })
+  assert.equal(await offerInstall(), true)
+  await sheet.waitFor()
+  assert.equal(await page.locator('html').getAttribute('data-install-activation'), null)
+  await sheet.getByRole('button', { name: 'Later', exact: true }).click()
+  await sheet.waitFor({ state: 'hidden' })
+  await page.reload()
+  await page.getByRole('button', { name: 'Connect scale', exact: true }).waitFor()
+  assert.equal(await offerInstall(), true)
+  assert.equal(await sheet.count(), 0)
+
+  await page.evaluate(() => sessionStorage.clear())
+  await page.reload()
+  await page.getByRole('button', { name: 'Connect scale', exact: true }).waitFor()
+  assert.equal(await offerInstall(), true)
+  await sheet.getByRole('button', { name: 'Install', exact: true }).click()
+  await sheet.waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('html').getAttribute('data-install-activation'), 'true')
+})
+
 test('recovers from picker cancellation and requires disconnecting before switching scales', async (t) => {
   const ctx = await context(t)
   await ctx.addInitScript(() => {
