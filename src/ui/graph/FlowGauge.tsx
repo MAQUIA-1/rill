@@ -8,6 +8,7 @@ const left = 5
 const center = 75
 const right = 145
 const rangeStep = 5
+const guidedRangeGps = 3
 const flatTrack = 'M5 15.7H145V18.3H5Z'
 const centeredTrack = (() => {
   const top: string[] = []
@@ -34,7 +35,6 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide, review }: { en
     const membrane = node.querySelector('path')!
     const core = node.querySelector('ellipse')!
     const actual = { position: center, velocity: 0 }
-    let halfRange = rangeStep
     let max = 10
     let min = 0
     let last = 0
@@ -43,7 +43,6 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide, review }: { en
     const animation = animateVisible(node, (now, reduced) => {
       const current = engine.snapshot()
       if (current.stage !== stage && current.stage === 'brewing') {
-        halfRange = rangeStep
         max = 10
         min = 0
       }
@@ -63,9 +62,8 @@ export const FlowGauge = memo(function FlowGauge({ engine, guide, review }: { en
           if (flow < min) min = Math.floor(flow / rangeStep) * rangeStep
           position = left + (flow - min) * (right - left) / (max - min)
         } else {
-          const difference = flow - reference
-          if (Math.abs(difference) > halfRange) halfRange = Math.ceil(Math.abs(difference) / rangeStep) * rangeStep
-          position = center + difference * (right - center) / halfRange
+          const offset = (flow - reference) / guidedRangeGps
+          position = center + Math.max(-1, Math.min(1, offset)) * (right - center)
         }
       }
       const dt = Math.min(0.045, (now - (last || now)) / 1000)

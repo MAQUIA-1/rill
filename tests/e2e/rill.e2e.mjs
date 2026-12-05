@@ -252,6 +252,37 @@ test('mobile Mock brew, guide toggle, 53-second live window and manual completio
   assert.deepEqual(errors, [])
 })
 
+test('guided flow clamps large deviations and centers a stopped pour during a wait', async (t) => {
+  const ctx = await context(t, { reducedMotion: 'reduce' })
+  const page = await ctx.newPage()
+  const recipe = { version: 4, name: 'Flow check', doseG: 15, profile: [
+    { type: 'step', waterG: 3, pourSec: 3, waitSec: 0 },
+    { type: 'step', waterG: 65, pourSec: 13, waitSec: 20 },
+  ] }
+  await page.goto(base + recipeFragment(recipe))
+  await page.getByRole('button', { name: 'Save copy', exact: true }).click()
+  await page.locator('.recipe-row-main').filter({ hasText: recipe.name }).click()
+  await page.clock.install()
+  await connectMockForManualStart(page)
+  await page.getByRole('button', { name: 'Start brew', exact: true }).click()
+
+  const flow = page.locator('.flow-value > span').first()
+  const gauge = page.locator('.flow-gauge ellipse')
+  await page.clock.runFor(1800)
+  assert.ok(Number(await flow.textContent()) > 4)
+  assert.equal(await gauge.getAttribute('cx'), '145.00')
+
+  await page.clock.fastForward(8300)
+  await page.clock.runFor(650)
+  assert.equal(await flow.textContent(), '0.0')
+  assert.equal(await gauge.getAttribute('cx'), '5.00')
+
+  await page.clock.fastForward(6000)
+  await page.clock.runFor(650)
+  assert.equal(await flow.textContent(), '0.0')
+  assert.equal(await gauge.getAttribute('cx'), '75.00')
+})
+
 test('a disconnected brew distinguishes the last weight from unavailable flow and resumes on reconnect', async (t) => {
   const ctx = await context(t, { reducedMotion: 'reduce' })
   const page = await ctx.newPage()
