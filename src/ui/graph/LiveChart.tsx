@@ -43,7 +43,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
   const options = useRef({ guide, showGuide, overview, review })
-  const chartBox = useRef({ width: CHART_WIDTH, right: plot.right, bottom: plot.bottom })
+  const chartBox = useRef({ width: CHART_WIDTH, right: plot.right, bottom: plot.bottom, unitsPerPixel: 1 })
   const renderedView = useRef<View | undefined>(undefined)
   const pan = useRef<{ pointerId: number; clientX: number; sec: number; secondsPerPixel: number } | undefined>(undefined)
   const wake = useRef<() => void>(() => {})
@@ -80,7 +80,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
     let displayedWeight: number | undefined
     let wasLive = false
     const animation = animateVisible(node, (now, reduced) => {
-      const { width, right, bottom: plotBottom } = chartBox.current
+      const { width, right, bottom: plotBottom, unitsPerPixel } = chartBox.current
       const { guide: model, showGuide, overview, review } = options.current
       const guide = showGuide ? model : undefined
       const state = engine.snapshot()
@@ -169,7 +169,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       reconcile(reminderMarks, reminders.flatMap(({ sec }): Mark[] => {
         const px = x(sec)
         if (px < plot.left || px > right) return []
-        const { className, ...marker } = reminderMarker(px, timelineCenter, sec === activeReminder)
+        const { className, ...marker } = reminderMarker(px, timelineCenter, sec === activeReminder, unitsPerPixel)
         return [{ tag: 'rect', props: { ...marker, class: className } }]
       }))
       set(line, { d: samplePath(engine.samples, view, elapsed, y, x) })
@@ -213,7 +213,8 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       const extra = viewHeight - referenceHeight
       const bottom = plot.bottom + extra
       const right = viewWidth - edgeInset
-      chartBox.current = { width: viewWidth, right, bottom }
+      const unitsPerPixel = viewWidth / width
+      chartBox.current = { width: viewWidth, right, bottom, unitsPerPixel }
       set(node, { viewBox: `0 0 ${viewWidth} ${viewHeight}` })
       set(plotClip, { width: right - plot.left, height: bottom - plot.top })
       set(timeClip, { width: right - plot.left })
@@ -261,7 +262,8 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       </g>
       <g data-y="" className="chart-weight-labels" textAnchor="end" />
       <g data-time-layout="">
-        <g clipPath={`url(#${id}-time)`} textAnchor="middle"><g data-timeline="" /><g data-reminders="" /><g data-ticks="" /></g>
+        <g clipPath={`url(#${id}-time)`} textAnchor="middle"><g data-timeline="" /><g data-ticks="" /></g>
+        <g data-reminders="" />
       </g>
       <line data-needle="" x1={center} x2={center} y1="42" y2={needleBottom} className="playhead" />
       <text data-clock="" className="chart-clock" x={center} y="27" textAnchor="middle">00:00</text>

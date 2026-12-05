@@ -1,5 +1,5 @@
 import { text } from '../../i18n'
-import { useId } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
 import { CHART_WIDTH, formatTime, plot, reminderMarker, WEIGHT_LABEL_INSET } from './projection'
 
@@ -9,7 +9,19 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
   guide: Guide; mini?: boolean; complete?: boolean; activeStep?: number; activeReminder?: number
 }) {
   const description = useId()
+  const svg = useRef<SVGSVGElement>(null)
   const width = mini ? 105 : CHART_WIDTH
+  const [unitsPerPixel, setUnitsPerPixel] = useState(1)
+  const hasReminders = !mini && guide.reminders.length > 0
+  useLayoutEffect(() => {
+    if (!hasReminders) return
+    const node = svg.current!
+    const update = (pixelWidth: number) => { if (pixelWidth > 0) setUnitsPerPixel(width / pixelWidth) }
+    update(node.getBoundingClientRect().width)
+    const resize = new ResizeObserver(([entry]) => update(entry.contentRect.width))
+    resize.observe(node)
+    return () => resize.disconnect()
+  }, [hasReminders, width])
   const right = mini ? 104 : plot.right
   const left = mini ? 1 : plot.left
   const bottom = mini ? 42 : 148
@@ -39,7 +51,7 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
   if (activeBoundary) addTimeLabel(activeBoundary)
   stepEnds.forEach(addTimeLabel)
   let labelX = -Infinity
-  return <svg className={mini ? 'mini-profile' : 'profile-preview'} viewBox={`0 0 ${width} ${height}`}
+  return <svg ref={svg} className={mini ? 'mini-profile' : 'profile-preview'} viewBox={`0 0 ${width} ${height}`}
     role={mini ? undefined : 'img'} aria-hidden={mini || undefined} aria-label={mini ? undefined : text.previewChart}
     aria-describedby={mini ? undefined : description}>
     {!mini && <desc id={description}>
@@ -59,7 +71,7 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
       width={Math.max(0, x(phase.end) - x(phase.start) - 2.5)} className={phase.flowGps > 0 ? 'phase phase-pour' : 'phase'}
       data-active={phase.start >= activeStart && phase.start < activeEnd || undefined} />)}
     {!mini && guide.reminders.map(({ sec, text }, index) => <rect key={index}
-      {...reminderMarker(x(sec), timelineY + 2.5, activeReminder === index)}>
+      {...reminderMarker(x(sec), timelineY + 2.5, activeReminder === index, unitsPerPixel)}>
       <title>{text}</title>
     </rect>)}
     {!mini && guide.pours.map((point, i) => {

@@ -7,9 +7,9 @@ export const plot = { left: 8, right: CHART_WIDTH - 8, top: 47, bottom: 329 }
 export const LIVE_SECONDS = 53
 export type View = { leftSec: number; span: number }
 
-export function reminderMarker(x: number, centerY: number, active: boolean) {
-  const width = 4.5
-  const height = 15
+export function reminderMarker(x: number, centerY: number, active: boolean, unitsPerPixel: number) {
+  const width = 4.5 * unitsPerPixel
+  const height = 15 * unitsPerPixel
   return { x: x - width / 2, y: centerY - height / 2, width, height, rx: width / 2, className: 'reminder-mark', 'data-active': String(active) }
 }
 
