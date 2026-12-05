@@ -2,13 +2,13 @@
 
 <img src="public/rill-192.png" alt="rill app icon" width="80" height="80">
 
-**English** · [한국어](README.ko.md)
-
-[![CI status](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages deployment status](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
-
 A pour-over coffee PWA with live weight and flow charts and recipe guidance.
 
 **[Try rill on GitHub Pages](https://maquia-1.github.io/rill/)**
+
+**English** · [한국어](README.ko.md)
+
+[![CI status](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages deployment status](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
 
 ## Features
 

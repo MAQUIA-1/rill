@@ -2,13 +2,13 @@
 
 <img src="public/rill-192.png" alt="rill 앱 아이콘" width="80" height="80">
 
-[English](README.md) · **한국어**
-
-[![CI 상태](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages 배포 상태](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
-
 실시간 무게·유량 그래프와 레시피 가이드를 제공하는 핸드드립 PWA.
 
 **[GitHub Pages에서 rill 열기](https://maquia-1.github.io/rill/)**
+
+[English](README.md) · **한국어**
+
+[![CI 상태](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages 배포 상태](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
 
 ## 주요 기능
 
