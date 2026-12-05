@@ -1,46 +1,32 @@
 # rill
 
-<img src="public/rill-192.png" alt="rill app icon" width="80" height="80">
+rill is a chart-based pour-over brewing app for Bluetooth scales. A clean interface and fluid interactions make it easy to follow live weight, flow rate, and recipe guidance while staying focused on brewing.
 
-rill is a chart-based pour-over app for Bluetooth scales. See live weight, flow rate, and recipe guidance at a glance as you brew.
-
-**[Open the web app](https://maquia-1.github.io/rill/)**
-
-**English** · [한국어](README.ko.md)
-
-[![CI status](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml)
-[![GitHub Pages deployment status](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
-[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[Open the web app](https://maquia-1.github.io/rill/) · [한국어](README.ko.md)
 
 ## Features
 
-- **Live chart** — Visualize weight, flow rate, brew time, and recipe guidance
-- **Brewing** — Brew with a guide or at your own pace, then explore the chart after brewing
-- **Recipe editor** — Set pour steps, water amounts, flow rates, wait times, and reminders
-- **Recipe sharing** — Share by link or import and export JSON
-- **Offline use** — Open the app offline after the first online load and store recipes locally
+- Track weight, flow rate, and elapsed time on a live chart. Brew with or without a recipe guide, then review the chart after brewing.
+- Build recipes with pour steps, water amounts, target flow rates, wait times, and reminders.
+- Share recipes by link or import and export them as JSON files.
+- Store recipes on your device and use the app offline after the first online load.
 
 ## Supported scales
 
-- **TIMEMORE DOT (TES017)**
-- **TIMEMORE Black Mirror Basic 3 Link (TES016)** — experimental
-
-Support for more scales is planned.
+- TIMEMORE DOT (TES017)
+- TIMEMORE Black Mirror Basic 3 Link (TES016, experimental)
 
 ## Browser support
 
-rill is a progressive web app (PWA) that runs in the browser without installation. Scale pairing requires HTTPS and Web Bluetooth.
+rill is a progressive web app (PWA) that runs in the browser without installation. Connecting a scale requires Web Bluetooth and a secure context such as HTTPS or `localhost`.
 
-| Platform | Browser support for scale pairing |
+| Platform | Bluetooth scale support |
 |---|---|
-| Android | Chrome |
-| ChromeOS | Chrome |
-| macOS | Chrome |
-| Windows | Chrome |
+| Android, ChromeOS, macOS, Windows | Chrome |
 | Linux | Chrome (experimental) |
-| iOS · iPadOS | Unavailable by default in standard browsers |
+| iOS, iPadOS | Unavailable in standard browsers |
 
-Safari and Firefox do not support Web Bluetooth by default.
+Safari and Firefox lack built-in Web Bluetooth support. Use the mock scale to try the brewing flow without a Bluetooth connection.
 
 [Chrome Web Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth) · [Browser compatibility](https://developer.mozilla.org/en-US/docs/Web/API/Bluetooth/requestDevice#browser_compatibility)
 
@@ -54,6 +40,8 @@ cd rill
 npm ci
 npm run dev
 ```
+
+Open the local URL printed by Vite.
 
 ## License
 
