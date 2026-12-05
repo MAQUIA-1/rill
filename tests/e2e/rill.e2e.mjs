@@ -307,9 +307,15 @@ test('guided flow clamps large deviations and centers a stopped pour during a wa
 
   const flow = page.locator('.flow-value > span').first()
   const gauge = page.locator('.flow-gauge ellipse')
+  const activePour = page.locator('[data-timeline] .phase-pour.phase-active')
+  const otherPour = page.locator('[data-timeline] .phase-pour:not(.phase-active)')
   await page.clock.runFor(1800)
   assert.ok(Number(await flow.textContent()) > 4)
   assert.equal(await gauge.getAttribute('cx'), '145.00')
+  assert.equal(await activePour.getAttribute('height'), '7')
+  assert.equal(await otherPour.getAttribute('height'), '5')
+  const activeFill = await activePour.evaluate((bar) => getComputedStyle(bar).fill)
+  assert.notEqual(activeFill, await otherPour.evaluate((bar) => getComputedStyle(bar).fill))
 
   await page.clock.fastForward(8300)
   await page.clock.runFor(650)
@@ -318,6 +324,10 @@ test('guided flow clamps large deviations and centers a stopped pour during a wa
 
   await page.clock.fastForward(6000)
   await page.clock.runFor(650)
+  assert.equal(await activePour.count(), 0)
+  const activeWait = page.locator('[data-timeline] .phase-active')
+  assert.equal(await activeWait.getAttribute('height'), '7')
+  assert.equal(await activeWait.evaluate((bar) => getComputedStyle(bar).fill), activeFill)
   assert.equal(await flow.textContent(), '0.0')
   assert.equal(await gauge.getAttribute('cx'), '75.00')
 })

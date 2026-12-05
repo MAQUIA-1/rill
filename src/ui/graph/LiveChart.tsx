@@ -13,6 +13,7 @@ const center = (plot.left + plot.right) / 2
 const edgeInset = CHART_WIDTH - plot.right
 const referenceHeight = 405
 const needleBottom = 351
+const timelineCenter = 346.5
 
 function set(node: SVGElement, props: Record<string, string | number>) {
   for (const [key, value] of Object.entries(props)) {
@@ -148,9 +149,11 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         const end = Math.min(right, x(phase.end) - 2.5)
         if (end <= start) return []
         const active = cursorSec >= phase.start && cursorSec < phase.end
+        const pouring = phase.flowGps > 0
+        const height = active ? 7 : 5
         const result: Mark[] = [{ tag: 'rect', props: {
-          x: start, y: 344, width: end - start, height: 5, rx: 2.5,
-          class: `phase ${phase.flowGps > 0 ? 'phase-pour' : ''} ${active ? 'phase-active' : ''}`,
+          x: start, y: timelineCenter - height / 2, width: end - start, height, rx: height / 2,
+          class: `phase ${pouring ? 'phase-pour' : ''} ${active ? 'phase-active' : ''}`,
         } }]
         const capacity = Math.floor((end - start - 4) / 10.5)
         if (capacity >= 2) {
@@ -166,7 +169,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
       reconcile(reminderMarks, reminders.flatMap(({ sec }): Mark[] => {
         const px = x(sec)
         if (px < plot.left || px > right) return []
-        const { className, ...marker } = reminderMarker(px, 346.5, sec === activeReminder)
+        const { className, ...marker } = reminderMarker(px, timelineCenter, sec === activeReminder)
         return [{ tag: 'line', props: { ...marker, class: className } }]
       }))
       set(line, { d: samplePath(engine.samples, view, elapsed, y, x) })

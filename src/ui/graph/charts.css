@@ -26,7 +26,7 @@
 .playhead { stroke: var(--accent); stroke-opacity: .36; stroke-width: 1; }
 .phase { fill: var(--grid); transition: fill var(--duration-control) var(--ease-control); }
 .phase-pour { fill: var(--phase-pour); }
-.phase-active { fill: var(--phase-active); }
+.phase-active { fill: color-mix(in srgb, var(--accent) 60%, var(--phase-pour)); }
 .reminder-mark { stroke: var(--text-secondary); stroke-width: 2.8; stroke-linecap: round; }
 .reminder-mark[data-active="true"] { stroke: var(--accent); }
 .profile-preview { width: 100%; margin-block: var(--space-4) var(--space-2); }
