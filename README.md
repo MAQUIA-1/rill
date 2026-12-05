@@ -6,7 +6,7 @@
 
 [![CI status](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/ci.yml) [![GitHub Pages deployment status](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
 
-rill is a progressive web app (PWA) for pour-over coffee. It plots live weight and flow rate alongside a recipe guide.
+A pour-over coffee PWA with live weight and flow charts and recipe guidance.
 
 **[Try rill on GitHub Pages](https://maquia-1.github.io/rill/)**
 
