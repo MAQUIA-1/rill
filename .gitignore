@@ -18,7 +18,6 @@
 /.playwright-cli/
 
 # Internal working documents and design sources
-/AGENTS.md
 /PROJECT_SPEC.md
 /docs/verification.md
 /DESIGN_PROTOTYPE.html
