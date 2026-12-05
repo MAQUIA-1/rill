@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 import { chromium, devices } from 'playwright'
 import { build } from 'vite'
+import { captureReviewScreenshots } from './screenshots.mjs'
 
 const route = '/rill/'
 const mobile = { ...devices['Pixel 7'], defaultBrowserType: undefined, viewport: { width: 390, height: 844 } }
@@ -67,6 +68,32 @@ async function library(page) {
   await page.getByRole('heading', { name: '레시피', exact: true }).waitFor()
 }
 
+async function seedLibrary(page, version, recipes, preferences) {
+  await page.goto(base + 'missing')
+  await page.evaluate(async ({ version, recipes, preferences }) => {
+    const open = indexedDB.open('rill', version)
+    open.onupgradeneeded = () => {
+      const db = open.result
+      db.createObjectStore('recipes', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt')
+      db.createObjectStore('preferences', { keyPath: 'id' })
+    }
+    const db = await new Promise((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const store = db.transaction(['recipes', 'preferences'], 'readwrite')
+    await new Promise((resolve, reject) => {
+      store.oncomplete = resolve
+      store.onabort = () => reject(store.error)
+      for (const [id, recipe] of Object.entries(recipes)) {
+        store.objectStore('recipes').put({ id, recipe, createdAt: 1, updatedAt: 1 })
+      }
+      store.objectStore('preferences').put({ id: 'app', showGuide: true, ...preferences })
+    })
+    db.close()
+  }, { version, recipes, preferences })
+}
+
 async function waitText(locator, expected) {
   await locator.filter({ hasText: expected }).waitFor()
 }
@@ -128,13 +155,11 @@ test('mobile Mock brew, guide toggle, 53-second live window and manual completio
   assert.equal(await point.evaluate((circle) => getComputedStyle(circle).animationName), 'none')
   assert.equal(await pulse.evaluate((circle) => getComputedStyle(circle).opacity), '0')
   assert.equal(await page.locator('.flow-gauge ellipse').getAttribute('visibility'), 'visible')
-  if (process.env.RILL_SCREENSHOTS) await page.screenshot({ path: '/tmp/rill-live.png', scale: 'css' })
   await page.getByRole('button', { name: '전체 보기' }).click()
   await page.getByRole('button', { name: '확대 보기' }).waitFor()
   await page.waitForFunction((center) => Number(document.querySelector('[data-needle]').getAttribute('x1')) !== center, axis.center)
   assert.equal(await endpoint.evaluate((group) => Math.abs(group.transform.baseVal.getItem(0).matrix.e -
     Number(group.ownerSVGElement.querySelector('[data-needle]').getAttribute('x1'))) < .001), true)
-  if (process.env.RILL_SCREENSHOTS) await page.screenshot({ path: '/tmp/rill-overview.png', scale: 'css' })
   await page.getByRole('button', { name: '확대 보기' }).click()
   await page.getByRole('button', { name: '설정', exact: true }).click()
   await settings.getByRole('button', { name: /저울 관리.*Mock 저울/ }).waitFor()
@@ -359,6 +384,29 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await page.getByLabel('레시피 이름').fill('아침 레시피')
   const profile = page.getByRole('region', { name: '추출 프로파일' })
   const preview = profile.getByRole('img', { name: '레시피 누적 물량 미리보기' })
+  const guideEnd = preview.locator('.preview-time-end')
+  const p2Start = profile.getByRole('button', { name: 'P2 단계 순서 이동' }).locator('.stage-start')
+  await waitText(p2Start, '1:20')
+  await waitText(guideEnd, '2:40')
+  assert.equal(await guideEnd.textContent(), '2:40')
+  assert.equal(await preview.getAttribute('aria-describedby'), await preview.locator('desc').getAttribute('id'))
+  const p1Wait = profile.getByLabel('P1 대기 (초)')
+  await p1Wait.focus()
+  await preview.locator('.preview-step-range').waitFor()
+  assert.equal(await preview.evaluate((svg) => {
+    const range = svg.querySelector('.preview-step-range')
+    const firstPhase = svg.querySelector('.phase[data-active]')
+    return range.x.baseVal.value === firstPhase.x.baseVal.value && svg.querySelectorAll('.phase[data-active]').length === 2
+  }), true)
+  await p1Wait.fill('')
+  await waitText(p2Start, '—')
+  await waitText(guideEnd, '—')
+  await p1Wait.fill('30')
+  await waitText(p2Start, '1:30')
+  await waitText(guideEnd, '2:50')
+  await p1Wait.fill('20')
+  await p1Wait.blur()
+  assert.equal(await preview.locator('.preview-step-range').count(), 0)
   const plot = await preview.evaluate((svg) => {
     const right = svg.querySelector('.grid-line').x2.baseVal.value
     const curve = svg.querySelector('.profile-line')
@@ -388,16 +436,44 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await waitText(total, '250 g')
   await waitText(ratio, '1:12.5')
   await firstPourWater.fill('100')
-  await page.getByRole('button', { name: 'P1 단계 설정' }).click()
-  const stageOptions = page.getByRole('dialog', { name: '단계 설정' })
-  const apply = stageOptions.getByRole('button', { name: '적용' })
-  await page.getByLabel('단계 이름').fill('임시 이름')
-  await page.getByLabel('참고 유량 · g/s').fill('4')
-  await stageOptions.getByRole('button', { name: '취소' }).click()
+  const p1Name = profile.getByLabel('2단계 이름', { exact: true })
+  await p1Name.fill('임시 이름')
+  assert.equal(await profile.getByLabel('임시 이름 붓기 (초)').inputValue(), '20')
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  await p1Name.fill('P1')
   assert.equal(await page.getByLabel('P1 붓기 (초)').inputValue(), '20')
-  await page.getByRole('button', { name: 'P1 단계 설정' }).click()
-  await page.getByLabel('참고 유량 · g/s').fill('4')
-  await apply.click()
+  const flowToggle = profile.getByRole('button', { name: '유량으로 편집' })
+  const lastWater = profile.getByLabel('P2 물 (g)')
+  const lastPour = profile.getByLabel('P2 붓기 (초)')
+  assert.equal(await profile.getByLabel('P2 대기 (초)').inputValue(), '60')
+  await lastWater.fill('0')
+  await lastPour.fill('0')
+  assert.equal(await flowToggle.getAttribute('aria-pressed'), 'false')
+  const toggleBounds = await flowToggle.boundingBox()
+  assert.ok(toggleBounds.width >= 44 && toggleBounds.height >= 44)
+  await flowToggle.press('Enter')
+  assert.equal(await flowToggle.getAttribute('aria-pressed'), 'true')
+  const rate = profile.getByLabel('P1 유량 (g/s)')
+  assert.equal(await rate.inputValue(), '5')
+  assert.equal(await profile.getByLabel('P2 유량 (g/s)').count(), 0)
+  assert.equal(await profile.locator('.stage-no-flow').textContent(), '—')
+  await lastWater.fill('100')
+  await profile.getByLabel('P2 유량 (g/s)').fill('5')
+  await rate.fill('0')
+  await page.getByRole('button', { name: '저장', exact: true }).click()
+  assert.equal(await rate.getAttribute('aria-invalid'), 'true')
+  assert.equal(await rate.evaluate((input) => input === document.activeElement), true)
+  const curve = preview.locator('.profile-line')
+  const previousPath = await curve.getAttribute('d')
+  await rate.fill('4')
+  assert.notEqual(await curve.getAttribute('d'), previousPath)
+  await waitText(p2Start, '1:25')
+  await waitText(guideEnd, '2:45')
+  await firstPourWater.fill('120')
+  assert.equal(await rate.inputValue(), '4.8')
+  await firstPourWater.fill('100')
+  assert.equal(await rate.inputValue(), '4')
+  await flowToggle.click()
   assert.equal(await page.getByLabel('P1 붓기 (초)').inputValue(), '25')
   assert.equal(await page.getByLabel('P1 물 (g)').inputValue(), '100')
   const firstGrip = page.getByRole('button', { name: 'P1 단계 순서 이동' })
@@ -411,30 +487,23 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await page.mouse.move(to.x + to.width / 2, to.y + to.height * .75, { steps: 6 })
   await page.locator('[data-drop="after"]').waitFor()
   await page.mouse.up()
-  assert.deepEqual(await page.locator('.stage-name').allTextContents(), ['블룸', 'P2', 'P1', '배수'])
+  const stageNames = profile.getByRole('textbox', { name: /^\d+단계 이름$/ })
+  const names = () => stageNames.evaluateAll((inputs) => inputs.map((input) => input.value))
+  assert.deepEqual(await names(), ['블룸', 'P2', 'P1'])
+  await waitText(p2Start, '0:40')
   await firstGrip.press('ArrowUp')
-  assert.deepEqual(await page.locator('.stage-name').allTextContents(), ['블룸', 'P1', 'P2', '배수'])
+  assert.deepEqual(await names(), ['블룸', 'P1', 'P2'])
   await firstGrip.press('ArrowDown')
-  assert.deepEqual(await page.locator('.stage-name').allTextContents(), ['블룸', 'P2', 'P1', '배수'])
+  assert.deepEqual(await names(), ['블룸', 'P2', 'P1'])
   assert.equal(await page.getByLabel('P1 붓기 (초)').inputValue(), '25')
-  await page.getByRole('button', { name: '블룸 단계 설정' }).click()
-  const stageName = page.getByLabel('단계 이름')
+  const stageName = profile.getByLabel('1단계 이름', { exact: true })
   await stageName.clear()
   await stageName.pressSequentially('a'.repeat(40))
   assert.equal(await stageName.inputValue(), 'a'.repeat(32))
-  await apply.click()
-  const longStage = page.getByRole('button', { name: `${'a'.repeat(32)} 단계 설정` })
-  assert.equal(await longStage.locator('span').evaluate((label) => label.scrollWidth > label.clientWidth), true)
-  await longStage.click()
+  await stageName.blur()
+  assert.equal(await stageName.evaluate((input) => getComputedStyle(input).textOverflow), 'ellipsis')
   await stageName.fill('뜸 들이기')
-  await apply.click()
-  await page.getByRole('button', { name: '배수 단계 설정' }).click()
-  await page.getByLabel('단계 이름').fill('물 빠짐')
-  assert.equal(await page.getByLabel('참고 유량 · g/s').count(), 0)
-  await apply.click()
-  assert.equal(await page.getByLabel('물 빠짐 물 (g)').inputValue(), '0')
-  assert.equal(await page.getByLabel('물 빠짐 붓기 (초)').inputValue(), '0')
-  await page.getByLabel('물 빠짐 대기 (초)').fill('45')
+  await profile.getByLabel('P1 대기 (초)').fill('45')
   const reminders = page.getByRole('region', { name: '리마인더' })
   await reminders.getByRole('button', { name: '리마인더 추가' }).click()
   const reminderText = '드리퍼를 가볍게 돌려서 커피층을 고르게 정리하세요.'
@@ -456,6 +525,8 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   assert.equal(await reminderPreview.isVisible(), false)
   await reminderTime.fill('3600')
   await reminderTime.blur()
+  assert.ok(await preview.evaluate((svg) =>
+    svg.querySelector('.preview-end-tick').x1.baseVal.value < svg.querySelector('.reminder-mark').x1.baseVal.value))
   assert.ok(await reminderTime.evaluate((input) => {
     const style = getComputedStyle(input)
     const ctx = document.createElement('canvas').getContext('2d')
@@ -467,7 +538,17 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   assert.equal(compactReminder.height, compactHeight)
   assert.equal(compactReminder.y, (await reminderTime.boundingBox()).y)
   assert.equal(await reminderPreview.isVisible(), true)
-  assert.deepEqual(await page.locator('.stage-name').allTextContents(), ['뜸 들이기', 'P2', 'P1', '물 빠짐'])
+  assert.deepEqual(await names(), ['뜸 들이기', 'P2', 'P1'])
+  await profile.getByRole('button', { name: '+ 단계', exact: true }).click()
+  const deleteStep = profile.getByRole('button', { name: '단계 4 삭제', exact: true })
+  const removeStep = page.getByRole('dialog', { name: '단계 삭제', exact: true })
+  await deleteStep.click()
+  await removeStep.getByRole('button', { name: '취소' }).click()
+  assert.equal(await stageNames.count(), 4)
+  await deleteStep.click()
+  await removeStep.getByRole('button', { name: '삭제', exact: true }).click()
+  assert.equal(await stageNames.count(), 3)
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'P1 단계 순서 이동')
   await reminders.getByRole('button', { name: '리마인더 추가' }).click()
   await reminders.getByRole('button', { name: '리마인더 2 삭제' }).click()
   const removeReminder = page.getByRole('dialog', { name: '리마인더 삭제', exact: true })
@@ -476,14 +557,13 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   assert.equal(await reminderContent.count(), 1)
   await page.getByRole('textbox', { name: '준비 메모', exact: true }).fill('분쇄도를 다시 확인')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
-  if (process.env.RILL_SCREENSHOTS) await page.screenshot({ path: '/tmp/rill-editor.png', fullPage: true })
   await page.getByRole('button', { name: '저장' }).click()
   await page.getByRole('button', { name: '아침 레시피 메뉴' }).waitFor()
   await page.reload()
   await page.getByRole('button', { name: '아침 레시피 메뉴' }).click()
   await page.getByRole('button', { name: '편집', exact: true }).click()
-  await page.getByRole('button', { name: '뜸 들이기 단계 설정' }).waitFor()
-  assert.equal(await page.getByLabel('물 빠짐 대기 (초)').inputValue(), '45')
+  assert.equal(await stageName.inputValue(), '뜸 들이기')
+  assert.equal(await page.getByLabel('P1 대기 (초)').inputValue(), '45')
   assert.equal(await reminderTime.inputValue(), '25')
   assert.equal(await reminderContent.inputValue(), reminderText)
   await page.getByRole('button', { name: '레시피 목록으로 돌아가기' }).click()
@@ -517,21 +597,20 @@ test('unsaved recipe changes survive cancelling in-app and browser navigation', 
   await page.getByRole('heading', { name: '레시피 편집' }).waitFor()
   const editorURL = page.url()
 
-  await page.getByRole('button', { name: '블룸 단계 설정' }).click()
-  const settings = page.getByRole('dialog', { name: '단계 설정' })
-  const apply = await settings.getByRole('button', { name: '적용' }).boundingBox()
-  const scrollBody = await settings.locator('.sheet-body').boundingBox()
-  assert.ok(apply.y >= scrollBody.y + scrollBody.height)
-  assert.ok(apply.y + apply.height <= 320)
-  const stageName = settings.getByLabel('단계 이름')
+  await page.getByRole('button', { name: '블룸 단계 삭제' }).click()
+  const remove = page.getByRole('dialog', { name: '단계 삭제' })
+  const confirm = await remove.getByRole('button', { name: '삭제', exact: true }).boundingBox()
+  const scrollBody = await remove.locator('.sheet-body').boundingBox()
+  assert.ok(confirm.y >= scrollBody.y + scrollBody.height)
+  assert.ok(confirm.y + confirm.height <= 320)
+  await remove.getByRole('button', { name: '취소', exact: true }).click()
+  const stageName = page.getByLabel('1단계 이름', { exact: true })
   await stageName.fill('편집 중인 단계')
   const leave = page.getByRole('dialog', { name: '레시피 편집 나가기' })
   await page.evaluate(() => history.back())
   await leave.getByRole('button', { name: '취소' }).click()
   await page.waitForURL(editorURL)
   assert.equal(await stageName.inputValue(), '편집 중인 단계')
-  await settings.getByRole('button', { name: '취소', exact: true }).click()
-  await page.getByRole('button', { name: '블룸 단계 설정' }).waitFor()
 
   const name = page.getByLabel('레시피 이름')
   await name.fill('편집 중인 레시피')
@@ -552,8 +631,9 @@ test('recipe deletion uses an in-app confirmation and supports Escape', async (t
   const page = await ctx.newPage()
   await openBrew(page)
   await library(page)
-  const starterNames = ['한 잔 · 1푸어', '균등 3푸어', '두 잔 · 3푸어']
+  const starterNames = ['한 잔 · 1푸어', '두 잔 · 3푸어']
   for (const name of starterNames) await page.getByRole('button', { name: `${name} 메뉴`, exact: true }).waitFor()
+  assert.equal(await page.locator('.recipe-row').count(), 4)
   const menuButton = page.getByRole('button', { name: 'Daily brew 메뉴' })
   await menuButton.click()
   const menu = page.getByRole('dialog', { name: 'Daily brew', exact: true })
@@ -586,32 +666,12 @@ test('upgrades saved v3 recipes to the current editor fields without losing prep
     grind: '가'.repeat(120), dripper: '나'.repeat(120), filter: '다'.repeat(120), water: '라'.repeat(120), notes: '마'.repeat(4000),
     stages: [{ type: 'step', name: '첫 붓기', waterG: 270, pourSec: 48, waitSec: 0 }],
   }
-  await page.goto(base + 'missing')
-  await page.evaluate(async (recipe) => {
-    const open = indexedDB.open('rill', 10)
-    open.onupgradeneeded = () => {
-      const db = open.result
-      db.createObjectStore('recipes', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt')
-      db.createObjectStore('preferences', { keyPath: 'id' })
-    }
-    const db = await new Promise((resolve, reject) => {
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    const store = db.transaction(['recipes', 'preferences'], 'readwrite')
-    await new Promise((resolve, reject) => {
-      store.oncomplete = resolve
-      store.onabort = () => reject(store.error)
-      store.objectStore('recipes').put({ id: 'existing', recipe, createdAt: 1, updatedAt: 1 })
-      store.objectStore('preferences').put({ id: 'app', selectedId: 'existing', showGuide: true })
-    })
-    db.close()
-  }, recipe)
+  await seedLibrary(page, 10, { existing: recipe }, { selectedId: 'existing' })
   await page.goto(base)
   await page.getByRole('button', { name: `레시피 선택 · ${recipe.name}` }).waitFor()
   await library(page)
   await page.getByRole('button', { name: '한 잔 · 1푸어 메뉴', exact: true }).waitFor()
-  assert.equal(await page.locator('.recipe-row').count(), 5)
+  assert.equal(await page.locator('.recipe-row').count(), 4)
   await page.getByRole('button', { name: `${recipe.name} 메뉴` }).click()
   await page.getByRole('button', { name: '편집', exact: true }).click()
   assert.equal(await page.getByLabel('물 온도 · °C').inputValue(), '94')
@@ -619,6 +679,46 @@ test('upgrades saved v3 recipes to the current editor fields without losing prep
   assert.equal(await page.getByLabel('준비 메모').inputValue(), [
     `분쇄도: ${recipe.grind}`, `드리퍼: ${recipe.dripper}`, `필터: ${recipe.filter}`, `사용한 물: ${recipe.water}`, '', recipe.notes,
   ].join('\n'))
+})
+
+test('updates previously installed examples and preserves a modified example', async (t) => {
+  const ctx = await context(t)
+  const page = await ctx.newPage()
+  const step = (name, waterG, pourSec, waitSec) => ({ type: 'step', name, waterG, pourSec, waitSec })
+  const daily = {
+    version: 4, name: 'Daily brew', doseG: 15, waterTempC: 93,
+    profile: [step('블룸', 40, 8, 32), step('P1', 100, 20, 20), step('P2', 100, 20, 0), step('배수', 0, 0, 60)],
+    prepNote: '드리퍼: V60 02\n필터: Cafec Abaca\n사용한 물: 정수기 물',
+  }
+  const single = {
+    version: 4, name: '한 잔 · 1푸어', doseG: 12, waterTempC: 92,
+    profile: [step('블룸', 36, 8, 30), step('P1', 156, 32, 0), step('배수', 0, 0, 55)],
+  }
+  const retired = {
+    version: 4, name: '균등 3푸어', doseG: 15, waterTempC: 93,
+    profile: [step('블룸', 45, 9, 31), step('P1', 65, 15, 15), step('P2', 65, 15, 15), step('P3', 65, 15, 0), step('배수', 0, 0, 55)],
+  }
+  const modified = { ...retired, prepNote: '직접 작성한 메모' }
+  await seedLibrary(page, 20, { daily, single, retired, modified }, { selectedId: 'retired', starterRecipesAdded: true })
+  await openBrew(page)
+  await library(page)
+  assert.equal(await page.locator('.recipe-row').count(), 4)
+
+  for (const [name, last, wait, end, rows] of [
+    ['Daily brew', 'P2', '60', '2:40', 3],
+    ['한 잔 · 1푸어', 'P1', '55', '2:05', 2],
+  ]) {
+    await page.getByRole('button', { name: `${name} 메뉴`, exact: true }).click()
+    await page.getByRole('button', { name: '편집', exact: true }).click()
+    assert.equal(await page.getByLabel(`${last} 대기 (초)`).inputValue(), wait)
+    assert.equal(await page.getByRole('textbox', { name: /^\d+단계 이름$/ }).count(), rows)
+    assert.equal(await page.locator('.preview-time-end').textContent(), end)
+    await page.getByRole('button', { name: '레시피 목록으로 돌아가기' }).click()
+  }
+  await page.getByRole('button', { name: `${retired.name} 메뉴`, exact: true }).click()
+  await page.getByRole('button', { name: '편집', exact: true }).click()
+  assert.equal(await page.getByLabel('준비 메모').inputValue(), modified.prepNote)
+  assert.equal(await page.getByLabel('배수 대기 (초)').inputValue(), '55')
 })
 
 test('shared Korean recipe preview, copy, JSON export/import and offline launch under the Pages base', async (t) => {
@@ -742,4 +842,14 @@ test('an installed update waits during brewing and applies after manual completi
   await confirmation.getByRole('button', { name: '적용', exact: true }).click()
   await reloaded
   await page.getByRole('button', { name: '저울 연결', exact: true }).waitFor()
+})
+
+test('captures and archives the mobile screens', async (t) => {
+  const ctx = await context(t, { deviceScaleFactor: 3, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const page = await ctx.newPage()
+  const sample = JSON.parse(await readFile(new URL('../../recipe.example.json', import.meta.url), 'utf8'))
+  const importUrl = base + recipeFragment({ ...sample, name: '제주 한 잔' })
+  await openBrew(page)
+  await captureReviewScreenshots(page, { library, importUrl })
+  t.diagnostic('test-results/rill-screenshots.zip')
 })

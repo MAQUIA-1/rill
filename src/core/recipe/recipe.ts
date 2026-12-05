@@ -64,6 +64,7 @@ export interface GuideReminder { sec: number; text: string }
 export interface Guide {
   points: GuidePoint[]
   pours: GuidePoint[]
+  stepStarts: number[]
   phases: Phase[]
   reminders: GuideReminder[]
   totalG: number
@@ -73,6 +74,7 @@ export interface Guide {
 export function deriveGuide(recipe: Pick<Recipe, 'profile'>): Guide {
   const points: GuidePoint[] = [{ sec: 0, weightG: 0 }]
   const pours: GuidePoint[] = []
+  const stepStarts: number[] = []
   const phases: Phase[] = []
   const reminders: GuideReminder[] = []
   let sec = 0
@@ -83,6 +85,7 @@ export function deriveGuide(recipe: Pick<Recipe, 'profile'>): Guide {
       reminders.push({ sec: item.atSec ?? sec, text: item.text })
       continue
     }
+    stepStarts.push(sec)
     stepNumber++
     const label = item.name ?? defaultStageName(stepNumber)
     if (item.pourSec > 0) {
@@ -102,7 +105,7 @@ export function deriveGuide(recipe: Pick<Recipe, 'profile'>): Guide {
     }
   }
   reminders.sort((a, b) => a.sec - b.sec)
-  return { points, pours, phases, reminders, totalG: weightG, duration: sec }
+  return { points, pours, stepStarts, phases, reminders, totalG: weightG, duration: sec }
 }
 
 export const guideTimelineEnd = (guide: Guide) => Math.max(guide.duration, guide.reminders.at(-1)?.sec ?? 0)

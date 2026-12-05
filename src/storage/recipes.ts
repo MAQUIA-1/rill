@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import { z } from 'zod'
 import { dailyRecipe, RECIPE_VERSION, recipeSchema, type Recipe } from '../core/recipe/recipe'
 import { starterRecipes } from '../core/recipe/starterRecipes'
+import { migrateBuiltInRecipe } from './migrateBuiltInRecipes'
 
 export type RecipeRow = { id: string; createdAt: number; updatedAt: number; recipe: Recipe }
 type StoredRecipeRow = Omit<RecipeRow, 'recipe'> & { recipe: unknown }
@@ -33,6 +34,25 @@ class RillDatabase extends Dexie {
     this.version(2).upgrade((transaction) => transaction.table<StoredRecipeRow>('recipes').toCollection().modify((row) => {
       row.recipe = upgradeRecipe(row.recipe)
     }))
+    this.version(3).upgrade(async (transaction) => {
+      const recipes = transaction.table<StoredRecipeRow>('recipes')
+      const preferences = transaction.table<Preferences>('preferences')
+      const current = await preferences.get('app')
+      let dailyId: string | undefined
+      let removedSelection = false
+      for (const row of await recipes.toArray()) {
+        const migration = migrateBuiltInRecipe(row.recipe)
+        if (!migration) continue
+        if (migration.daily) dailyId ??= row.id
+        if (migration.retired) {
+          await recipes.delete(row.id)
+          if (row.id === current?.selectedId) removedSelection = true
+        } else if (migration.replacement) {
+          await recipes.update(row.id, { recipe: migration.replacement })
+        }
+      }
+      if (current && removedSelection) await preferences.put({ ...current, selectedId: dailyId })
+    })
   }
 }
 const db = new RillDatabase()

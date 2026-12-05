@@ -29,6 +29,15 @@
 .phase-active { fill: var(--phase-active); }
 .reminder-mark { stroke: var(--text-secondary); stroke-width: 1.3; stroke-linecap: round; }
 .profile-preview { width: 100%; margin-block: var(--space-4) var(--space-2); }
+.profile-preview .profile-line { stroke-width: 2.5; }
+.profile-preview text { font-size: 12px; }
+.preview-step-range { fill: var(--selection); }
+.profile-preview .phase[data-active] { fill: var(--border-control); }
+.profile-preview .phase-pour[data-active] { fill: var(--phase-active); }
 .preview-point { fill: var(--accent); }
+.preview-time-axis { font-variant-numeric: tabular-nums; }
+.profile-preview .preview-time-axis text { font-size: 12.5px; }
+.preview-end-tick { stroke: var(--border-control); stroke-width: 1; }
+.profile-preview .preview-time-end { fill: var(--text-primary); }
 .mini-profile { width: clamp(58px, 23vw, 105px); flex: none; }
 .mini-line { stroke-width: 1.8; }

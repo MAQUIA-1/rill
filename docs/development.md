@@ -13,6 +13,8 @@ npm run test:e2e
 
 브라우저를 직접 조작하는 검수에는 프로젝트에 설치된 `npx --no-install playwright cli`를 사용한다. 반복 회귀 검수는 `npm run test:e2e`로 실행한다.
 
+`npm run test:e2e`는 브루잉, 레시피 목록·편집·가져오기, 설정과 확인 시트를 개별 PNG로 캡처해 `test-results/rill-screenshots.zip`을 갱신한다. 모든 이미지는 모바일 3배율 원본인 1170 × 2532px로 저장한다. 긴 화면은 같은 크기로 스크롤 위치를 나눠 캡처한다.
+
 ## 배포 빌드 미리보기
 
 GitHub Pages와 같은 하위 경로에서 앱과 서비스 워커를 확인한다.

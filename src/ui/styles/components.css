@@ -65,7 +65,27 @@ svg { display: block; max-width: 100%; }
 .button--primary { background: var(--action); color: var(--canvas); }
 .button--secondary { border-color: var(--border-control); }
 .button--quiet, .button--icon, .button--row { padding-inline: var(--space-2); }
-.button--quiet, .button--icon { color: var(--text-secondary); }
+.button--icon { color: var(--text-secondary); }
+.button--quiet[aria-pressed] {
+  position: relative;
+  isolation: isolate;
+}
+.button--quiet[aria-pressed]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--space-1) 0;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  background: var(--surface);
+  transition: background-color var(--duration-control) var(--ease-control),
+    border-color var(--duration-control) var(--ease-control);
+}
+.button--quiet[aria-pressed="true"] { color: var(--accent); }
+.button--quiet[aria-pressed="true"]::before {
+  border-color: var(--guide);
+  background: var(--selection);
+}
 .button--icon {
   flex: 0 0 var(--control-size);
   inline-size: var(--control-size);
@@ -78,6 +98,7 @@ svg { display: block; max-width: 100%; }
   text-align: start;
 }
 .button--danger { color: var(--danger); }
+.button--icon.button--danger:not(:focus-visible) { color: var(--text-secondary); }
 .button--primary.button--danger { background: var(--danger); color: var(--canvas); }
 
 @media (hover: hover) and (pointer: fine) {
@@ -85,6 +106,9 @@ svg { display: block; max-width: 100%; }
   .button--primary:hover:not(:disabled) { background-color: var(--action-hover); }
   .button--secondary:hover:not(:disabled) { border-color: var(--border-hover); }
   .button:is(.button--icon, .button--quiet):hover:not(:disabled, .button--danger) { color: var(--text-primary); }
+  .button--quiet[aria-pressed]:hover:not(:disabled) { background: transparent; }
+  .button--quiet[aria-pressed]:hover:not(:disabled)::before { background: var(--surface-hover); }
+  .button--quiet[aria-pressed="true"]:hover:not(:disabled) { color: var(--accent); }
   .button--danger:hover:not(:disabled, .button--primary) { background-color: var(--danger-surface-hover); color: var(--danger-hover); }
   .button--primary.button--danger:hover:not(:disabled) { background-color: var(--danger-hover); }
 }
@@ -120,8 +144,6 @@ svg { display: block; max-width: 100%; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .actions--end { justify-content: flex-end; }
-.confirm-actions { justify-content: space-between; }
-.confirm-actions > .actions { margin-inline-start: auto; }
 .menu-stack { display: grid; gap: var(--space-1); }
 .screen-section { margin-block-start: var(--space-6); }
 .screen-section h2 { font-size: var(--type-body); }
@@ -173,8 +195,8 @@ svg { display: block; max-width: 100%; }
 .notice--error { color: var(--danger); }
 .form-notice { margin-block: 0 var(--space-4); scroll-margin-block: var(--space-3); }
 
-.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; scroll-margin-block: var(--space-3); --field-border: var(--border-control); --field-surface: var(--surface); }
-.field > span { color: var(--text-secondary); font-size: var(--type-caption); }
+.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; scroll-margin-block: var(--space-3); --field-border: var(--border); --field-surface: var(--surface); }
+.field > span { color: var(--text-secondary); font-size: var(--type-label); }
 .field input, .field textarea, .field select {
   width: 100%;
   min-block-size: var(--control-size);
@@ -223,9 +245,39 @@ svg { display: block; max-width: 100%; }
 
 .field-with-unit input:focus-visible { outline: none; }
 
+.field-group {
+  display: grid;
+  min-inline-size: 0;
+  padding: 1px;
+  align-items: start;
+  gap: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.field-group > * { position: relative; }
+.field-group > * + *::before {
+  content: '';
+  position: absolute;
+  inset-block-start: calc((var(--control-size) - var(--space-3)) / 2);
+  inset-inline-start: calc(var(--space-1) / -2);
+  inline-size: 1px;
+  block-size: var(--space-3);
+  background: var(--grid);
+  pointer-events: none;
+}
+.field-group > .field { --field-border: transparent; --field-surface: transparent; }
+.field-group > .field:has([aria-invalid="true"]) { --field-border: var(--danger); }
+.field-group > .field:focus-within { --field-surface: var(--surface-hover); }
+.field-group > .field :is(input, textarea, select, .field-with-unit) { font-size: var(--type-control); }
+.field-group :is(input, textarea, select, .field-with-unit):focus-visible,
+.field-group .field-with-unit:has(input:focus-visible) { outline-offset: -3px; }
+.field-group .field-error { padding-inline: var(--space-1); }
+
 @media (hover: hover) and (pointer: fine) {
   .field:has(:is(input, textarea, select):hover:not(:disabled)) { --field-surface: var(--surface-hover); }
   .field:has(:is(input, textarea, select):hover:not(:disabled, [aria-invalid="true"])) { --field-border: var(--border-hover); }
+  .field-group > .field:has(:is(input, textarea, select):hover:not(:disabled, [aria-invalid="true"])) { --field-border: transparent; }
   .toggle-row:hover:not(:has(:disabled)) { background: var(--surface-hover); }
 }
 
