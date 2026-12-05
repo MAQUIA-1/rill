@@ -1,5 +1,7 @@
 # rill
 
+<img src="public/rill-192.png" alt="rill app icon" width="80" height="80">
+
 **English** · [한국어](README.ko.md)
 
 rill is a mobile web app for pour-over coffee. It plots live weight and flow rate alongside a recipe guide.

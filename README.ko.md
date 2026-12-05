@@ -1,5 +1,7 @@
 # rill
 
+<img src="public/rill-192.png" alt="rill 앱 아이콘" width="80" height="80">
+
 [English](README.md) · **한국어**
 
 rill은 핸드드립용 모바일 웹 앱입니다. 실시간 무게와 유량을 레시피 가이드와 함께 그래프로 표시합니다.
