@@ -64,7 +64,9 @@ export class TimemoreDriver implements ScaleDriver {
     }
   }
 
-  async disconnect() { this.close() }
+  async disconnect({ forgetDevice = false } = {}) {
+    this.close('disconnected', undefined, forgetDevice)
+  }
 
   async tare() {
     if (!this.ready || !this.grams || this.now() < this.tareAllowedAt) throw new Error(text.tareUnavailable)
@@ -73,12 +75,12 @@ export class TimemoreDriver implements ScaleDriver {
     if (response[0] !== 1) throw new Error(text.tareRejected)
   }
 
-  private close(kind: 'disconnected' | 'error' = 'disconnected', message?: string) {
+  private close(kind: 'disconnected' | 'error' = 'disconnected', message?: string, forgetDevice = false) {
     this.generation++
     this.ready = false
     this.grams = false
     this.command?.fail(new Error(text.scaleDisconnected))
-    this.transport.disconnect()
+    this.transport.disconnect(forgetDevice)
     this.statuses.emit({ ...this.info, kind, message })
   }
 

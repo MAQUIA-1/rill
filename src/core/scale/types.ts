@@ -23,6 +23,8 @@ export interface ScaleStatus {
   message?: string
 }
 
+export const scaleIsConnected = (status: ScaleStatus) => status.kind === 'ready' || status.kind === 'stale'
+
 export interface ScaleDriver {
   readonly id: string
   readonly capabilities: ScaleCapabilities

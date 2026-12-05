@@ -1,5 +1,5 @@
 import type { Recipe } from '../recipe/recipe'
-import type { ScaleDriver, ScaleSample, ScaleStatus } from '../scale/types'
+import { scaleIsConnected, type ScaleDriver, type ScaleSample, type ScaleStatus } from '../scale/types'
 import { FlowWindow, STALE_MS } from './flow'
 
 export type BrewStage = 'idle' | 'ready' | 'armed' | 'brewing' | 'finished'
@@ -69,7 +69,8 @@ export class BrewEngine {
 
   async useDriver(driver: ScaleDriver) {
     if (this.driver === driver) return
-    if (sessionActive(this.state.stage)) return
+    const { scale, stage } = this.state
+    if (sessionActive(stage) || scaleIsConnected(scale) || scale.kind === 'connecting') return
     const previous = this.driver
     this.detach.forEach((remove) => remove())
     this.detach = []

@@ -108,6 +108,7 @@ export const en = {
   bluetoothHelp: `To connect a physical scale, open ${appName} over HTTPS in Chrome on Android.`,
   scaleActionError: "Could not complete the scale action.",
   scaleSwitchBlocked: "You cannot switch scales during a brew.",
+  disconnectBeforeSwitching: "Disconnect the current scale before switching.",
   tare: "Tare scale",
   tareUnavailable: "Cannot tare the scale right now.",
   tareRejected: "The scale rejected the tare request.",

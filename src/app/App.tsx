@@ -65,10 +65,23 @@ export function App() {
     const driver = kind === 'mock' ? mock : timemore
     if (engine.currentDriver !== driver) {
       await engine.useDriver(driver)
-      if (engine.currentDriver !== driver) throw new Error(text.scaleSwitchBlocked)
+      if (engine.currentDriver !== driver) {
+        const { scale, stage } = engine.snapshot()
+        throw new Error(sessionActive(stage) ? text.scaleSwitchBlocked
+          : scale.kind === 'connecting' ? text.alreadyConnecting : text.disconnectBeforeSwitching)
+      }
     } else {
       if (engine.snapshot().scale.kind === 'stale') await driver.disconnect()
       await driver.connect()
+    }
+  }
+
+  async function disconnectScale() {
+    const driver = engine.currentDriver
+    if (driver === timemore) {
+      await timemore.disconnect({ forgetDevice: !sessionActive(engine.snapshot().stage) })
+    } else {
+      await driver?.disconnect()
     }
   }
 
@@ -129,7 +142,7 @@ export function App() {
         : <BrewView engine={engine} selected={selected} showGuide={prefs.showGuide} setGuide={(showGuide) => preference({ showGuide })}
           detectPour={prefs.detectPour ?? true} setDetectPour={(detectPour) => preference({ detectPour })}
           openLibrary={() => { libraryScroll.current = 0; navigate('#/recipes') }}
-          connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} />}
+          connect={connect} disconnect={disconnectScale} />}
     {route.destination && <Sheet title={text.leaveEditor} description={text.unsavedChanges} close={route.keepEditing}
       footer={<ConfirmActions label={text.discard} tone="danger" cancel={route.keepEditing} confirm={route.discardDraft} />} />}
     <UpdatePrompt engine={engine} active={active} finished={finished} editing={route.dirty} />

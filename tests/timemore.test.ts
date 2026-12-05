@@ -89,6 +89,9 @@ describe('TIMEMORE driver through simulated Web Bluetooth', () => {
     expect(samples).toHaveLength(2)
     expect(gatt.requestDevice).toHaveBeenCalledTimes(1)
     expect(gatt.calls).toEqual([6, 5, 13, 6, 5])
+    await driver.disconnect({ forgetDevice: true })
+    await driver.connect()
+    expect(gatt.requestDevice).toHaveBeenCalledTimes(2)
     await driver.disconnect()
   })
 

@@ -61,6 +61,26 @@ function driver() {
 afterEach(() => vi.useRealTimers())
 
 describe('brew engine', () => {
+  it('requires disconnecting the current scale before switching, even when readings are stale', async () => {
+    vi.useFakeTimers()
+    const engine = new BrewEngine()
+    const current = driver().adapter
+    const other = driver().adapter
+    await engine.useDriver(current)
+    await engine.useDriver(other)
+    expect(engine.currentDriver).toBe(current)
+
+    await vi.advanceTimersByTimeAsync(500)
+    expect(engine.snapshot().scale.kind).toBe('stale')
+    await engine.useDriver(other)
+    expect(engine.currentDriver).toBe(current)
+
+    await current.disconnect()
+    await engine.useDriver(other)
+    expect(engine.currentDriver).toBe(other)
+    engine.dispose()
+  })
+
   it('uses a monotonic app clock, exact samples and a fixed recipe until a manual finish', async () => {
     vi.useFakeTimers()
     let now = 200

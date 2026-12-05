@@ -2,6 +2,7 @@ import { text } from '../../i18n'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { sessionActive, type BrewEngine } from '../../core/brew/engine'
 import { deriveGuide, describeRecipe, formatNumber, type Recipe } from '../../core/recipe/recipe'
+import { scaleIsConnected } from '../../core/scale/types'
 import { ConfirmActions } from '../../ui/components/ConfirmActions'
 import { Notice } from '../../ui/components/Notice'
 import { Button, IconButton } from '../../ui/components/Button'
@@ -61,7 +62,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? text.scaleOverload : ''))
     || (armed ? text.awaitingPour : state.zeroShift ? text.weightChanged : state.negative ? text.negativeWeight : '')
     || (finished ? text.brewFinished : brewing ? text.brewInProgress : '')
-  const scaleConnected = state.scale.kind === 'ready' || state.scale.kind === 'stale'
+  const scaleConnected = scaleIsConnected(state.scale)
   const scaleName = scaleConnected ? state.scale.name || text.scaleConnected : undefined
   const battery = scaleConnected && state.scale.batteryPercent !== undefined ? text.batteryPercent(state.scale.batteryPercent) : undefined
   const scaleLabel = scaleName ? [scaleName, battery].filter(Boolean).join(' · ')

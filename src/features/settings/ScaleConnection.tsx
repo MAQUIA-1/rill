@@ -1,7 +1,7 @@
 import { text } from '../../i18n'
 import { Notice } from '../../ui/components/Notice'
 import { Button } from '../../ui/components/Button'
-import type { ScaleStatus } from '../../core/scale/types'
+import { scaleIsConnected, type ScaleStatus } from '../../core/scale/types'
 
 export const bluetoothAvailable = () => window.isSecureContext && !!navigator.bluetooth
 
@@ -15,9 +15,11 @@ export function ScaleConnection({ status, current, busy, active, problem, choose
   disconnect: () => void
 }) {
   const canBluetooth = bluetoothAvailable()
-  const connected = status.kind === 'ready' || status.kind === 'stale'
-  const showTimemore = canBluetooth && (!active || current === 'timemore') && !(current === 'timemore' && status.kind === 'ready')
-  const showMock = (!active || current === 'mock') && !(current === 'mock' && status.kind === 'ready')
+  const connected = scaleIsConnected(status)
+  const canChoose = (driver: 'mock' | 'timemore') => status.kind === 'stale' ? current === driver
+    : !connected && (!active || current === driver)
+  const showTimemore = canBluetooth && canChoose('timemore')
+  const showMock = canChoose('mock')
   const deviceInfo = [status.manufacturer, status.model, status.firmware].filter(Boolean).join(' · ')
   const message = problem || status.message
   const failed = !!problem || status.kind === 'error'

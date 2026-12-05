@@ -53,7 +53,7 @@ async function openBrew(page) {
   await page.getByRole('button', { name: 'Select recipe · Daily brew' }).waitFor()
 }
 
-test('offers TIMEMORE scales on a Web Bluetooth browser and recovers from picker cancellation', async (t) => {
+test('recovers from picker cancellation and requires disconnecting before switching scales', async (t) => {
   const ctx = await context(t)
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, 'bluetooth', {
@@ -68,6 +68,16 @@ test('offers TIMEMORE scales on a Web Bluetooth browser and recovers from picker
   await dialog.getByText('Scale selection was cancelled or no device was found.').waitFor()
   await dialog.getByRole('button', { name: 'Connect mock scale' }).click()
   await dialog.waitFor({ state: 'hidden' })
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Manage scale/ }).click()
+  const management = page.getByRole('dialog', { name: 'Manage scale' })
+  await management.getByRole('button', { name: 'Disconnect', exact: true }).waitFor()
+  assert.equal(await management.getByRole('button', { name: /^Connect / }).count(), 0)
+
+  await management.getByRole('button', { name: 'Disconnect', exact: true }).click()
+  await management.getByRole('button', { name: 'Connect TIMEMORE scale' }).waitFor()
+  await management.getByRole('button', { name: 'Connect mock scale' }).waitFor()
 })
 
 async function connectMockForManualStart(page) {
