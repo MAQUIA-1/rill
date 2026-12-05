@@ -1,3 +1,4 @@
+import { text } from '../i18n'
 import { Notice } from '../ui/components/Notice'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BrewEngine, sessionActive } from '../core/brew/engine'
@@ -17,7 +18,7 @@ import { ConfirmActions } from '../ui/components/ConfirmActions'
 import { Sheet } from '../ui/components/Sheet'
 import { useAppRoute } from './useAppRoute'
 
-const message = (error: unknown) => error instanceof Error ? error.message : '로컬 저장소에 접근할 수 없습니다.'
+const message = (error: unknown) => error instanceof Error ? error.message : text.storageUnavailable
 
 export function App() {
   const [engine] = useState(() => new BrewEngine())
@@ -65,7 +66,7 @@ export function App() {
     if (!driver) return
     if (engine.currentDriver !== driver) {
       await engine.useDriver(driver)
-      if (engine.currentDriver !== driver) throw new Error('추출 중에는 연결된 저울을 바꿀 수 없습니다.')
+      if (engine.currentDriver !== driver) throw new Error(text.scaleSwitchBlocked)
     } else {
       if (engine.snapshot().scale.kind === 'stale') await driver.disconnect()
       await driver.connect()
@@ -103,10 +104,10 @@ export function App() {
   }
 
   return <main className="app-shell">
-    {storageError && <Notice tone="error">레시피 저장소 오류 · {storageError}</Notice>}
+    {storageError && <Notice tone="error">{text.storageErrorDetails(storageError)}</Notice>}
     {!active && importing
       ? <ImportRecipe key={hash} {...importing} cancel={cancelImport} save={async (recipe) => {
-        if (loading) throw new Error('레시피 저장소를 여는 중입니다.')
+        if (loading) throw new Error(text.loadingStorage)
         await persist(recipe)
         cancelImport()
       }} />
@@ -124,14 +125,14 @@ export function App() {
               setRows((current) => current.filter((item) => item.id !== row.id))
               setPrefs((current) => current.selectedId === row.id ? { ...current, selectedId: undefined } : current)
             }}
-            duplicate={(row) => persist({ ...row.recipe, name: `${row.recipe.name.slice(0, 95)} 복사본` })}
+            duplicate={(row) => persist({ ...row.recipe, name: text.recipeCopyName(row.recipe.name) })}
             preview={(recipe) => { setFileImport(recipe); fromLibrary('#/import') }} />
         : <BrewView engine={engine} selected={selected} showGuide={prefs.showGuide} setGuide={(showGuide) => preference({ showGuide })}
           detectPour={prefs.detectPour ?? true} setDetectPour={(detectPour) => preference({ detectPour })}
           openLibrary={() => { libraryScroll.current = 0; navigate('#/recipes') }}
           connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} supportsDot={!!dot} />}
-    {route.destination && <Sheet title="레시피 편집 나가기" description="저장하지 않은 변경사항이 사라집니다." close={route.keepEditing}
-      footer={<ConfirmActions label="변경사항 버리기" tone="danger" cancel={route.keepEditing} confirm={route.discardDraft} />} />}
+    {route.destination && <Sheet title={text.leaveEditor} description={text.unsavedChanges} close={route.keepEditing}
+      footer={<ConfirmActions label={text.discard} tone="danger" cancel={route.keepEditing} confirm={route.discardDraft} />} />}
     <UpdatePrompt engine={engine} active={active} finished={finished} editing={route.dirty} />
   </main>
 }

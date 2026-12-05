@@ -1,3 +1,4 @@
+import { text } from '../../i18n'
 import { Notice } from '../../ui/components/Notice'
 import { useRef, useState } from 'react'
 import type { RecipeRow } from '../../storage/recipes'
@@ -38,7 +39,7 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
       setConfirmingDelete(false)
       setMenu(undefined)
     }
-    catch (error) { setNotice({ message: error instanceof Error ? error.message : '레시피를 처리할 수 없습니다.', error: true }) }
+    catch (error) { setNotice({ message: error instanceof Error ? error.message : text.recipeActionError, error: true }) }
     finally { setPending(false) }
   }
 
@@ -49,14 +50,14 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
     requestAnimationFrame(() => deleteAction.current?.focus({ preventScroll: true }))
   }
 
-  return <section className="recipe-library" aria-label="레시피 라이브러리">
-    <ScreenHeader title="레시피" backLabel="브루잉으로 돌아가기" back={close} sticky>
-      <Button variant="primary" onClick={create}>새 레시피</Button>
+  return <section className="recipe-library" aria-label={text.recipeLibrary}>
+    <ScreenHeader title={text.recipes} backLabel={text.backToBrew} back={close} sticky>
+      <Button variant="primary" onClick={create}>{text.newRecipe}</Button>
     </ScreenHeader>
     <ul className="menu-stack recipe-list">
       <li className="recipe-row">
         <Button variant="row" className="recipe-row-main" aria-current={selectedId === undefined || undefined} onClick={() => select()}>
-          <strong className="row-copy">자유 추출</strong>
+          <strong className="row-copy">{text.freeBrew}</strong>
         </Button>
       </li>
       {rows.map((row) => <li className="recipe-row" key={row.id}>
@@ -64,44 +65,44 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
           <span className="row-copy"><strong>{row.recipe.name}</strong><small className="row-detail">{describeRecipe(row.recipe)}</small></span>
           <ProfilePreview guide={deriveGuide(row.recipe)} mini />
         </Button>
-        <IconButton icon="more" label={`${row.recipe.name} 메뉴`} aria-haspopup="dialog"
+        <IconButton icon="more" label={text.recipeMenu(row.recipe.name)} aria-haspopup="dialog"
           onClick={() => { setNotice(undefined); setMenu(row) }} />
       </li>)}
     </ul>
     <div className="actions library-footer">
-      <Button onClick={() => input.current?.click()}>JSON 가져오기</Button>
-      {!rows.length && <Button variant="quiet" disabled={pending} onClick={() => void run(restore)}>기본 레시피 추가</Button>}
+      <Button onClick={() => input.current?.click()}>{text.importJson}</Button>
+      {!rows.length && <Button variant="quiet" disabled={pending} onClick={() => void run(restore)}>{text.restoreRecipe}</Button>}
       <input ref={input} type="file" accept=".json,application/json" hidden onChange={async (event) => {
         const file = event.currentTarget.files?.[0]
         event.currentTarget.value = ''
         if (!file) return
         setNotice(undefined)
         try {
-          if (file.size > FILE_LIMIT) throw new Error('레시피 파일은 64 KiB 이하여야 합니다.')
+          if (file.size > FILE_LIMIT) throw new Error(text.fileTooLarge)
           preview(parseRecipeJSON(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())))
-        } catch (error) { setNotice({ message: error instanceof Error ? error.message : '파일을 읽을 수 없습니다.', error: true }) }
+        } catch (error) { setNotice({ message: error instanceof Error ? error.message : text.readFileError, error: true }) }
       }} />
     </div>
-    <p className="row-detail library-hint">레시피는 이 기기에 저장됩니다. JSON으로 백업할 수 있어요.</p>
+    <p className="row-detail library-hint">{text.libraryNote}</p>
     {!menu && notice && <Notice tone={notice.error ? 'error' : 'neutral'}>{notice.message}</Notice>}
-    {menu && <Sheet title={confirmingDelete ? '레시피 삭제' : menu.recipe.name}
-      description={confirmingDelete ? `‘${menu.recipe.name}’ 레시피를 이 기기에서 삭제합니다.` : describeRecipe(menu.recipe)}
+    {menu && <Sheet title={confirmingDelete ? text.deleteRecipe : menu.recipe.name}
+      description={confirmingDelete ? text.deleteRecipeDescription(menu.recipe.name) : describeRecipe(menu.recipe)}
       dismissDisabled={pending}
-      footer={confirmingDelete && <ConfirmActions label="삭제" tone="danger" pending={pending} cancel={cancelDelete} confirm={() => void run(() => remove(menu))} />}
+      footer={confirmingDelete && <ConfirmActions label={text.delete} tone="danger" pending={pending} cancel={cancelDelete} confirm={() => void run(() => remove(menu))} />}
       close={() => {
         if (confirmingDelete) cancelDelete()
         else if (!pending) setMenu(undefined)
       }}>
       {!confirmingDelete && <>
         <div className="menu-stack">
-          <Button variant="row" disabled={pending} onClick={() => edit(menu)}>편집</Button>
-          <Button variant="row" disabled={pending} onClick={() => void run(() => duplicate(menu))}>복제</Button>
-          <Button variant="row" disabled={pending} onClick={() => void run(() => shareRecipe(menu.recipe))}>공유</Button>
-          <Button variant="row" disabled={pending} onClick={() => { downloadRecipe(menu.recipe); setMenu(undefined) }}>JSON 내보내기</Button>
+          <Button variant="row" disabled={pending} onClick={() => edit(menu)}>{text.edit}</Button>
+          <Button variant="row" disabled={pending} onClick={() => void run(() => duplicate(menu))}>{text.duplicate}</Button>
+          <Button variant="row" disabled={pending} onClick={() => void run(() => shareRecipe(menu.recipe))}>{text.share}</Button>
+          <Button variant="row" disabled={pending} onClick={() => { downloadRecipe(menu.recipe); setMenu(undefined) }}>{text.exportJson}</Button>
         </div>
         <div className="menu-stack menu-divider">
           <Button ref={deleteAction} variant="row" tone="danger" disabled={pending}
-            onClick={() => { setNotice(undefined); setConfirmingDelete(true) }}>삭제</Button>
+            onClick={() => { setNotice(undefined); setConfirmingDelete(true) }}>{text.delete}</Button>
         </div>
       </>}
       {notice && <Notice tone="error">{notice.message}</Notice>}

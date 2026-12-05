@@ -1,3 +1,4 @@
+import { text } from '../../i18n'
 import { memo, useEffect, useId, useRef, type PointerEvent } from 'react'
 import type { BrewEngine, Point } from '../../core/brew/engine'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
@@ -140,7 +141,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         const px = x(sec)
         if (px < plot.left + 2 || px > right - 37 || px - lastLabel < 43 || weightG < visibleLow || weightG > visibleHigh || weights.some((g) => Math.abs(g - weightG) < 0.001)) return []
         lastLabel = px
-        return [{ tag: 'text', props: { x: px + 4, y: Math.max(plot.top + 10, y(weightG) - 9) }, label: `${formatNumber(weightG)} g` }]
+        return [{ tag: 'text', props: { x: px + 4, y: Math.max(plot.top + 10, y(weightG) - 9) }, label: text.weightLabel(formatNumber(weightG)) }]
       }))
       reconcile(timeline, (guide?.phases ?? []).flatMap((phase): Mark[] => {
         const start = Math.max(plot.left, x(phase.start))
@@ -240,7 +241,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
   }
 
   return <div className="live-chart-area">
-    <svg ref={svg} className="live-chart" viewBox={`0 0 ${CHART_WIDTH} ${referenceHeight}`} role="img" aria-label="경과 시간별 누적 물량과 예정 타임라인">
+    <svg ref={svg} className="live-chart" viewBox={`0 0 ${CHART_WIDTH} ${referenceHeight}`} role="img" aria-label={text.liveChart}>
       <defs>
         <clipPath id={`${id}-plot`}><rect data-plot-clip="" x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} /></clipPath>
         <clipPath id={`${id}-time`}><rect data-time-clip="" x={plot.left} y="339" width={plot.right - plot.left} height="62" /></clipPath>
@@ -263,14 +264,14 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         <circle data-point="" r="4.5" className="actual-point" />
       </g>
     </svg>
-    {review && <div className="chart-scrubber" data-mode={overview ? 'seek' : 'pan'} role="slider" tabIndex={0} aria-label="추출 시점"
+    {review && <div className="chart-scrubber" data-mode={overview ? 'seek' : 'pan'} role="slider" tabIndex={0} aria-label={text.brewPosition}
       aria-valuemin={0} aria-valuemax={review.duration} aria-valuenow={review.sec ?? review.duration}
-      aria-valuetext={review.sec === undefined ? `${formatTime(review.duration)} · 종료 시점`
-        : [
+      aria-valuetext={review.sec === undefined ? text.endPositionAt(formatTime(review.duration))
+        : text.details(
           formatTime(review.sec),
-          review.point ? `${review.point.sample.weightG.toFixed(1)} g` : '측정값 없음',
-          review.point?.flowGps === undefined ? undefined : `${review.point.flowGps.toFixed(1)} g/s`,
-        ].filter(Boolean).join(' · ')}
+          review.point ? text.weightLabel(formatNumber(review.point.sample.weightG, 1, 1)) : text.noMeasurement,
+          review.point?.flowGps === undefined ? undefined : text.flowLabel(formatNumber(review.point.flowGps, 1, 1)),
+        )}
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button !== 0) return
         event.currentTarget.focus({ preventScroll: true })

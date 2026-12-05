@@ -1,8 +1,9 @@
+import { text } from '../i18n'
 import Dexie, { type EntityTable } from 'dexie'
 import { z } from 'zod'
 import { dailyRecipe, RECIPE_VERSION, recipeSchema, type Recipe } from '../core/recipe/recipe'
 import { starterRecipes } from '../core/recipe/starterRecipes'
-import { migrateBuiltInRecipe } from './migrateBuiltInRecipes'
+import { localizeBuiltInRecipe, migrateBuiltInRecipe } from './migrateBuiltInRecipes'
 
 export type RecipeRow = { id: string; createdAt: number; updatedAt: number; recipe: Recipe }
 type StoredRecipeRow = Omit<RecipeRow, 'recipe'> & { recipe: unknown }
@@ -15,6 +16,7 @@ const previousRecipe = z.object({
 
 function upgradeRecipe(value: unknown): Recipe {
   const { name, doseG, temperatureC, stages, grind, dripper, filter, water, notes } = previousRecipe.parse(value)
+  // Keep the legacy conversion stable so untouched examples still match the next upgrades.
   const preparation = [
     grind && `분쇄도: ${grind}`, dripper && `드리퍼: ${dripper}`,
     filter && `필터: ${filter}`, water && `사용한 물: ${water}`,
@@ -53,6 +55,10 @@ class RillDatabase extends Dexie {
       }
       if (current && removedSelection) await preferences.put({ ...current, selectedId: dailyId })
     })
+    this.version(4).upgrade((transaction) => transaction.table<StoredRecipeRow>('recipes').toCollection().modify((row) => {
+      const recipe = localizeBuiltInRecipe(row.recipe)
+      if (recipe) row.recipe = recipe
+    }))
   }
 }
 const db = new RillDatabase()
@@ -87,7 +93,7 @@ export async function saveRecipe(recipe: Recipe, id?: string) {
   const validated = recipeSchema.parse(recipe)
   return db.transaction('rw', db.recipes, async () => {
     const current = id ? await db.recipes.get(id) : undefined
-    if (id && !current) throw new Error('저장할 레시피를 찾을 수 없습니다.')
+    if (id && !current) throw new Error(text.recipeNotFound)
     const now = Date.now()
     const row = { id: current?.id ?? crypto.randomUUID(), createdAt: current?.createdAt ?? now, updatedAt: now, recipe: validated }
     await db.recipes.put(row)

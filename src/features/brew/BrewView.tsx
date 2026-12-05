@@ -1,6 +1,7 @@
+import { text } from '../../i18n'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { sessionActive, type BrewEngine } from '../../core/brew/engine'
-import { deriveGuide, describeRecipe, type Recipe } from '../../core/recipe/recipe'
+import { deriveGuide, describeRecipe, formatNumber, type Recipe } from '../../core/recipe/recipe'
 import { ConfirmActions } from '../../ui/components/ConfirmActions'
 import { Notice } from '../../ui/components/Notice'
 import { Button, IconButton } from '../../ui/components/Button'
@@ -51,27 +52,27 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   const linkStatus = state.scale.message || {
     ready: '',
     unsupported: '',
-    connecting: '저울 연결 중',
-    disconnected: measurement === 'last' || brewing ? '연결 끊김' : '',
-    stale: '측정 갱신 지연',
-    error: '저울 연결 오류',
+    connecting: text.connectingScale,
+    disconnected: measurement === 'last' || brewing ? text.disconnected : '',
+    stale: text.staleReading,
+    error: text.scaleConnectionError,
   }[state.scale.kind]
-  const endStatus = state.endedWith === 'overload' ? '완료 시 저울 과부하'
-    : state.endedWith === 'stale' ? '완료 시 측정 중단' : ''
-  const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? '저울 과부하' : ''))
-    || (armed ? '붓기 감지 대기 중' : state.zeroShift ? '영점 또는 무게 급변 감지' : state.negative ? '음수 무게 감지' : '')
-    || (finished ? '추출 완료' : brewing ? '추출 중' : '')
-  const scaleName = state.scale.kind === 'ready' || state.scale.kind === 'stale' ? state.scale.name || '저울 연결됨' : undefined
-  const scaleLabel = state.stage === 'idle' && !scaleName ? undefined : scaleName ?? '연결 안 됨'
+  const endStatus = state.endedWith === 'overload' ? text.endedOverloaded
+    : state.endedWith === 'stale' ? text.endedStale : ''
+  const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? text.scaleOverload : ''))
+    || (armed ? text.awaitingPour : state.zeroShift ? text.weightChanged : state.negative ? text.negativeWeight : '')
+    || (finished ? text.brewFinished : brewing ? text.brewInProgress : '')
+  const scaleName = state.scale.kind === 'ready' || state.scale.kind === 'stale' ? state.scale.name || text.scaleConnected : undefined
+  const scaleLabel = state.stage === 'idle' && !scaleName ? undefined : scaleName ?? text.notConnected
 
   const connecting = state.scale.kind === 'connecting' || (state.stage === 'idle' && busy)
   const awaitingSample = state.stage === 'idle' && state.scale.kind === 'ready'
-  const primaryLabel = armed ? '감지 대기 취소' : brewing ? '추출 완료' : finished ? '새 추출'
-    : ready ? detectPour ? '붓기 감지 대기 시작' : '추출 시작'
-    : connecting ? '저울 연결 중' : awaitingSample ? '첫 측정 대기 중' : '저울 연결'
+  const primaryLabel = armed ? text.cancelPour : brewing ? text.brewComplete : finished ? text.newBrew
+    : ready ? detectPour ? text.armPour : text.startBrew
+    : connecting ? text.connectingScale : awaitingSample ? text.waitingForReading : text.connectScale
   const primaryIcon = armed ? 'close' : brewing ? 'finish' : finished ? 'reset' : ready ? 'play' : 'bluetooth'
   const showPrimaryLabel = !ready && !active && !finished
-  const viewLabel = overview ? '확대 보기' : '전체 보기'
+  const viewLabel = overview ? text.zoom : text.overview
   const canChangeView = brewing || finished || (showGuide && !!guide)
 
   async function connectionAction(action: () => Promise<void>, closeWhenReady: boolean) {
@@ -81,7 +82,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
       await action()
       if (closeWhenReady && engine.snapshot().scale.kind === 'ready') setSheet(undefined)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '저울 조작에 실패했습니다.')
+      setError(cause instanceof Error ? cause.message : text.scaleActionError)
     } finally {
       setBusy(false)
     }
@@ -116,21 +117,21 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
     }
   }
 
-  return <section className="brew-screen" aria-label="브루잉">
+  return <section className="brew-screen" aria-label={text.brew}>
     <header className="screen-header">
-      <Button variant="quiet" className="recipe-picker" aria-label={`레시피 선택 · ${recipe?.name ?? '자유 추출'}`} disabled={active || finished} onClick={openLibrary}>
-        <span>{recipe?.name ?? '자유 추출'}</span><Icon name="chevron" />
+      <Button variant="quiet" className="recipe-picker" aria-label={text.selectRecipe(recipe?.name ?? text.freeBrew)} disabled={active || finished} onClick={openLibrary}>
+        <span>{recipe?.name ?? text.freeBrew}</span><Icon name="chevron" />
       </Button>
-      <IconButton icon="settings" label="설정" aria-haspopup="dialog" onClick={() => setSheet('settings')} />
+      <IconButton icon="settings" label={text.settings} aria-haspopup="dialog" onClick={() => setSheet('settings')} />
     </header>
     <div className="metrics">
       <div data-measurement={measurement}>
-        <div className="label">{measurement === 'last' ? '마지막 무게' : '무게'}</div>
-        <div className="weight"><span data-testid="weight">{weightG?.toFixed(1) ?? '—'}</span><span className="unit">g</span></div>
+        <div className="label">{measurement === 'last' ? text.lastWeight : text.weight}</div>
+        <div className="weight"><span data-testid="weight">{weightG === undefined ? '—' : formatNumber(weightG, 1, 1)}</span><span className="unit">{text.grams}</span></div>
       </div>
       <div>
         <div className="flow-reading">
-          <span className="label">유량</span><div className="flow-value"><span>{flowGps?.toFixed(1) ?? '—'}</span><span className="unit">g/s</span></div>
+          <span className="label">{text.flow}</span><div className="flow-value"><span>{flowGps === undefined ? '—' : formatNumber(flowGps, 1, 1)}</span><span className="unit">{text.gramsPerSecond}</span></div>
         </div>
         <FlowGauge engine={engine} guide={showGuide ? guide : undefined} review={reviewReading} />
       </div>
@@ -142,12 +143,12 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
     {reminders?.length ? <BrewReminder engine={engine} reminders={reminders} meta={meta} />
       : canReview
         ? <div className="brew-meta review-meta">{reviewing
-          ? <Button variant="quiet" onClick={() => setReviewSec(undefined)}>종료 시점</Button>
-          : <span>그래프를 밀어 시점 보기</span>}</div>
+          ? <Button variant="quiet" onClick={() => setReviewSec(undefined)}>{text.endPosition}</Button>
+          : <span>{text.reviewHint}</span>}</div>
         : <div className="brew-meta">{meta}</div>}
     <div className="brew-actions">
       {ready && driver?.capabilities.tare &&
-        <IconButton className="brew-tare" icon="tare" label="저울 영점 조정"
+        <IconButton className="brew-tare" icon="tare" label={text.tare}
           disabled={state.tarePending || state.overloaded}
           onClick={() => { setError(''); void engine.tare().catch((cause: Error) => setError(cause.message)) }} />}
       <Button variant="primary" className="brew-primary" aria-label={primaryLabel} title={primaryLabel}
@@ -158,11 +159,11 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
       {canChangeView && <IconButton className="brew-viewport" icon={overview ? 'live' : 'overview'}
         label={viewLabel} onClick={() => setView(!overview)} />}
     </div>
-    {sheet === 'reset' && <Sheet title="새 추출" description="완료한 추출을 지우고 준비 화면으로 돌아갑니다." close={() => setSheet(undefined)}
-      footer={<ConfirmActions label="새 추출" tone="danger" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />} />}
-    {sheet && sheet !== 'reset' && <Sheet title={sheet === 'settings' ? '설정' : sheet === 'manage' ? '저울 관리' : '저울 연결'}
+    {sheet === 'reset' && <Sheet title={text.newBrew} description={text.discardBrew} close={() => setSheet(undefined)}
+      footer={<ConfirmActions label={text.newBrew} tone="danger" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />} />}
+    {sheet && sheet !== 'reset' && <Sheet title={sheet === 'settings' ? text.settings : sheet === 'manage' ? text.manageScale : text.connectScale}
       close={() => setSheet(undefined)}
-      back={sheet === 'manage' ? { label: '설정으로 돌아가기', action: () => setSheet('settings') } : undefined}>
+      back={sheet === 'manage' ? { label: text.backToSettings, action: () => setSheet('settings') } : undefined}>
       {sheet === 'settings'
         ? <BrewSettings scaleLabel={scaleLabel} showGuide={showGuide} hasRecipe={!!recipe} active={active}
             detectPour={detectPour} openScale={() => setSheet('manage')} toggleGuide={setGuide} toggleDetectPour={setDetectPour} />

@@ -1,3 +1,4 @@
+import { text } from '../../i18n'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { IconButton } from './Button'
 
@@ -34,7 +35,7 @@ export function Sheet({ title, description, children, footer, close, back, dismi
           {back && <IconButton icon="back" label={back.label} data-sheet-focus="" onClick={back.action} disabled={dismissDisabled} />}
           <h2 id={id}>{title}</h2>
         </div>
-        {!footer && <IconButton icon="close" label="닫기" onClick={close} disabled={dismissDisabled} />}
+        {!footer && <IconButton icon="close" label={text.close} onClick={close} disabled={dismissDisabled} />}
       </div>
       {(description || children) && <div className="sheet-body">
         {description && <p id={`${id}-description`} className="sheet-description">{description}</p>}

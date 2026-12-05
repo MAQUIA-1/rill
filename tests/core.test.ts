@@ -293,7 +293,7 @@ describe('recipe and viewport', () => {
     expect(guide.duration).toBe(65)
     expect(guide.stepStarts).toEqual([0, 5, 15])
     expect(guide.reminders).toEqual([{ sec: 0, text: '준비하세요' }, { sec: 15, text: '드리퍼를 돌리세요' }])
-    expect(guide.phases.map(({ label }) => label)).toEqual(['대기 먼저', '첫 물줄기', '대기', '이어서', '대기'])
+    expect(guide.phases.map(({ label }) => label)).toEqual(['대기 먼저', '첫 물줄기', 'Wait', '이어서', 'Wait'])
     expect(deriveGuide({ profile: recipe.profile.filter((stage) => stage.type === 'step') })).toEqual({ ...guide, reminders: [] })
     expect(readRecipeFragment(new URL(recipeLink('https://example.test/', recipe)!).hash)).toEqual(recipe)
     expect(recipeSchema.safeParse({ ...recipe, profile: [{ ...sequence[2], pourSec: 0 }] }).success).toBe(false)

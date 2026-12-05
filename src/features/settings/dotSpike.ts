@@ -1,3 +1,4 @@
+import { text } from '../../i18n'
 import { WebBluetoothTransport } from '../../core/scale/transport/webBluetooth'
 import { dotGatt, dotInformation } from '../../core/scale/protocols/timemore/device'
 import { encodeFrame, FrameStream, measurement, type CrcMode } from '../../core/scale/protocols/timemore/codec'
@@ -47,7 +48,7 @@ const transport = new WebBluetoothTransport(dotGatt, (view) => {
   record({ direction: 'rx', bytes: hex(bytes), decoded })
 }, () => {
   connected = false
-  showStatus('연결 끊김')
+  showStatus(text.disconnected)
   record({ event: 'link lost' })
   setControls()
 })
@@ -56,15 +57,15 @@ connect.onclick = async () => {
   busy = true
   setControls()
   streams = newStreams()
-  showStatus('연결 중')
+  showStatus(text.connecting)
   try {
     await transport.connect()
     info = await transport.readInformation(dotInformation)
     connected = true
-    showStatus('저울 연결됨')
+    showStatus(text.scaleConnected)
     record({ event: 'connected', info })
   } catch (error) {
-    showStatus(error instanceof Error ? error.message : '저울에 연결할 수 없습니다.', true)
+    showStatus(error instanceof Error ? error.message : text.connectScaleError, true)
     record({ event: 'connection failed', error: String(error) })
   } finally {
     busy = false
@@ -74,7 +75,7 @@ connect.onclick = async () => {
 disconnect.onclick = () => {
   transport.disconnect()
   connected = false
-  showStatus('연결 해제')
+  showStatus(text.disconnectScale)
   record({ event: 'disconnected' })
   setControls()
 }
@@ -83,7 +84,7 @@ commands.forEach((button) => {
     const command = Number(button.dataset.cmd)
     if (!connected || busy || performance.now() - lastWrite < 1000) return
     if (command === 13 && info.model !== 'TES017') {
-      showStatus('TES017 모델 확인 후 영점 요청이 가능합니다.', true)
+      showStatus(text.diagnosticTare, true)
       return
     }
     lastWrite = performance.now()
@@ -95,7 +96,7 @@ commands.forEach((button) => {
       await transport.write(bytes)
       record({ direction: 'tx', command, mode, bytes: hex(bytes) })
     } catch (error) {
-      showStatus('저울에 명령을 보내지 못했습니다.', true)
+      showStatus(text.diagnosticCommandError, true)
       record({ event: 'write failed', error: String(error) })
     } finally {
       busy = false

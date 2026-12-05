@@ -1,9 +1,10 @@
+import { text } from '../../i18n'
 import { recipeLink, serializeRecipe } from '../../core/recipe/share'
 import type { Recipe } from '../../core/recipe/recipe'
 
 // Strip filesystem separators and control characters from the suggested filename.
 // eslint-disable-next-line no-control-regex
-const filename = (recipe: Recipe) => (recipe.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').slice(0, 100) || 'recipe') + '.json'
+const filename = (recipe: Recipe) => (recipe.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').slice(0, 100) || text.recipeFilename) + '.json'
 
 export function downloadRecipe(recipe: Recipe) {
   const link = document.createElement('a')
@@ -28,11 +29,11 @@ export async function shareRecipe(recipe: Recipe) {
   if (url && navigator.clipboard) {
     try {
       await navigator.clipboard.writeText(url)
-      return '공유 링크를 복사했습니다.'
+      return text.copiedLink
     } catch {
       // Offer the portable JSON file if clipboard permission is unavailable.
     }
   }
   downloadRecipe(recipe)
-  return '레시피 JSON을 내보냈습니다.'
+  return text.exportedRecipe
 }

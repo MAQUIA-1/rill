@@ -1,3 +1,4 @@
+import { text } from '../i18n'
 import { Notice } from '../ui/components/Notice'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { useRef, useState } from 'react'
@@ -31,19 +32,19 @@ export function UpdatePrompt({ engine, active, finished, editing }: { engine: Br
     void updateServiceWorker(true).catch(() => {
       requested.current = false
       setApplying(false)
-      setError('업데이트를 적용할 수 없습니다.')
+      setError(text.updateFailed)
     })
   }
 
   if ((!needRefresh && !activated) || active || editing || dismissed) return null
   return <div className="actions update-prompt">
-    <Notice tone={error ? 'error' : 'neutral'}>{error || 'rill 업데이트 가능'}</Notice>
+    <Notice tone={error ? 'error' : 'neutral'}>{error || text.updateAvailable}</Notice>
     <Button busy={applying} onClick={() => {
       if (finished) setConfirming(true)
       else applyUpdate()
-    }}>{applying ? '적용 중' : '적용'}</Button>
-    <Button variant="quiet" disabled={applying} onClick={() => setDismissed(true)}>나중에</Button>
-    {finished && confirming && <Sheet title="업데이트 적용" description="업데이트하면 완료한 추출이 지워집니다." close={() => setConfirming(false)}
-      footer={<ConfirmActions label="적용" tone="danger" cancel={() => setConfirming(false)} confirm={applyUpdate} />} />}
+    }}>{applying ? text.applying : text.apply}</Button>
+    <Button variant="quiet" disabled={applying} onClick={() => setDismissed(true)}>{text.later}</Button>
+    {finished && confirming && <Sheet title={text.applyUpdate} description={text.updateClearsBrew} close={() => setConfirming(false)}
+      footer={<ConfirmActions label={text.apply} tone="danger" cancel={() => setConfirming(false)} confirm={applyUpdate} />} />}
   </div>
 }

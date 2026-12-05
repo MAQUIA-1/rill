@@ -1,3 +1,4 @@
+import { text } from '../../../i18n'
 export interface GattTarget {
   service: number
   notify: number
@@ -19,12 +20,12 @@ export class WebBluetoothTransport {
   ) {}
 
   async connect() {
-    if (!navigator.bluetooth) throw new Error('이 브라우저에서는 Web Bluetooth를 사용할 수 없습니다.')
-    if (this.connecting || this.writer) throw new Error('이미 연결 중입니다.')
+    if (!navigator.bluetooth) throw new Error(text.bluetoothUnavailable)
+    if (this.connecting || this.writer) throw new Error(text.alreadyConnecting)
     this.connecting = true
     const generation = ++this.generation
     const assertCurrent = () => {
-      if (generation !== this.generation) throw new Error('연결이 취소되었습니다.')
+      if (generation !== this.generation) throw new Error(text.connectionCancelled)
     }
     try {
       const device = this.device ?? await navigator.bluetooth.requestDevice({
@@ -37,7 +38,7 @@ export class WebBluetoothTransport {
       const server = await device.gatt?.connect()
       if (generation !== this.generation) server?.disconnect()
       assertCurrent()
-      if (!server) throw new Error('저울의 GATT 서버를 열 수 없습니다.')
+      if (!server) throw new Error(text.gattUnavailable)
       const service = await server.getPrimaryService(this.target.service)
       const notify = await service.getCharacteristic(this.target.notify)
       const writer = await service.getCharacteristic(this.target.write)
@@ -79,7 +80,7 @@ export class WebBluetoothTransport {
   }
 
   async write(bytes: Uint8Array<ArrayBuffer>) {
-    if (!this.writer) throw new Error('저울이 연결되어 있지 않습니다.')
+    if (!this.writer) throw new Error(text.scaleNotConnected)
     await this.writer.writeValueWithoutResponse(bytes)
   }
 

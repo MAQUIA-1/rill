@@ -1,4 +1,5 @@
 import { recipeSchema, type Recipe } from '../core/recipe/recipe'
+import { text } from '../i18n'
 
 // Snapshots for the v3 database upgrade. Later changes to the bundled recipes must not affect matching.
 const snapshots = [
@@ -39,6 +40,26 @@ const snapshots = [
 ] satisfies Recipe[]
 
 const knownExamples = new Set(snapshots.map((recipe) => JSON.stringify(recipeSchema.parse(recipe))))
+const legacyStarterNames = new Map([
+  [snapshots[0].name, text.dailyRecipe],
+  [snapshots[1].name, text.singleStarter],
+  [snapshots[2].name, text.doubleStarter],
+])
+
+export function localizeBuiltInRecipe(value: unknown): Recipe | undefined {
+  const parsed = recipeSchema.safeParse(value)
+  if (!parsed.success || !knownExamples.has(JSON.stringify(parsed.data))) return undefined
+  const recipe = parsed.data
+  const name = legacyStarterNames.get(recipe.name)
+  const [bloom, ...pours] = recipe.profile
+  if (!name || bloom?.type !== 'step') return undefined
+  return {
+    ...recipe,
+    name,
+    prepNote: recipe.prepNote ? text.dailyNote : undefined,
+    profile: [{ ...bloom, name: text.bloom }, ...pours],
+  }
+}
 
 function foldDrawdown(recipe: Recipe): Recipe {
   const drawdown = recipe.profile.at(-1)

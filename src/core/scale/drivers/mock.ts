@@ -1,3 +1,4 @@
+import { text } from '../../../i18n'
 import { channel, type ScaleDriver, type ScaleSample, type ScaleStatus } from '../types'
 
 const pours = [
@@ -31,7 +32,7 @@ export class MockDriver implements ScaleDriver {
   async connect() {
     if (this.timer !== undefined) return
     this.timer = setInterval(this.tick, 100)
-    this.statuses.emit({ kind: 'ready', name: 'Mock 저울' })
+    this.statuses.emit({ kind: 'ready', name: text.mockScale })
     this.tick()
   }
 
@@ -42,7 +43,7 @@ export class MockDriver implements ScaleDriver {
   }
 
   async tare() {
-    if (this.timer === undefined || this.start !== undefined) throw new Error('영점을 조정할 수 없습니다.')
+    if (this.timer === undefined || this.start !== undefined) throw new Error(text.tareUnavailable)
     this.zeroOffset = this.heldWeight
     this.tick()
   }

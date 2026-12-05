@@ -1,3 +1,4 @@
+import { text } from '../../i18n'
 import { RECIPE_MAX_SECONDS, type RecipeStage } from '../../core/recipe/recipe'
 
 export type StepDraft = { type: 'step'; key: number; name: string; waterG: string; pourSec: string; waitSec: string }
@@ -18,9 +19,9 @@ export function numeric(value: string) {
 }
 
 export function numberIssue(value: string, min: number, max: number, optional = false) {
-  if (value.trim() === '') return optional ? '' : '값을 입력하세요.'
+  if (value.trim() === '') return optional ? '' : text.enterValue
   const number = numeric(value)
-  return Number.isFinite(number) && number >= min && number <= max ? '' : `${min}–${max} 범위로 입력하세요.`
+  return Number.isFinite(number) && number >= min && number <= max ? '' : text.range(min, max)
 }
 
 export function stageValue(stage: Stage): RecipeStage {

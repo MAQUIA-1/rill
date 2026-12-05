@@ -1,3 +1,4 @@
+import { text } from '../../i18n'
 import { useId } from 'react'
 import { formatNumber, guideTimelineEnd, type Guide } from '../../core/recipe/recipe'
 import { CHART_WIDTH, formatTime, plot, WEIGHT_LABEL_INSET } from './projection'
@@ -24,9 +25,9 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
   const activeEnd = guide.stepStarts[activeStep + 1] ?? guide.duration
   let labelX = -Infinity
   return <svg className={mini ? 'mini-profile' : 'profile-preview'} viewBox={`0 0 ${width} ${height}`}
-    role={mini ? undefined : 'img'} aria-hidden={mini || undefined} aria-label={mini ? undefined : '레시피 누적 물량 미리보기'}
+    role={mini ? undefined : 'img'} aria-hidden={mini || undefined} aria-label={mini ? undefined : text.previewChart}
     aria-describedby={mini ? undefined : description}>
-    {!mini && <desc id={description}>가이드 끝 {endTime}</desc>}
+    {!mini && <desc id={description}>{text.guideEndTime(endTime)}</desc>}
     {!mini && activeStart !== undefined && activeEnd > activeStart &&
       <rect className="preview-step-range" x={x(activeStart)} y={top} width={x(activeEnd) - x(activeStart)} height={bottom - top} />}
     {levels.map((g) => <line key={g} x1={left} x2={right} y1={y(g)} y2={y(g)} className="grid-line" />)}
@@ -48,7 +49,7 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
       if (show) labelX = px
       return <g key={i}>
         <circle cx={px} cy={py} r="3.2" className="preview-point" />
-        {show && <text x={px + (nearEdge ? -5 : 5)} y={py - 8} textAnchor={nearEdge ? 'end' : 'start'}>{formatNumber(point.weightG)} g</text>}
+        {show && <text x={px + (nearEdge ? -5 : 5)} y={py - 8} textAnchor={nearEdge ? 'end' : 'start'}>{text.weightLabel(formatNumber(point.weightG))}</text>}
       </g>
     })}
     {!mini && <g className="chart-weight-labels" textAnchor="end">

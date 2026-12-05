@@ -1,3 +1,4 @@
+import { text } from '../../i18n'
 import { Notice } from '../../ui/components/Notice'
 import { Button } from '../../ui/components/Button'
 import type { ScaleStatus } from '../../core/scale/types'
@@ -25,22 +26,22 @@ export function ScaleConnection({ status, current, busy, supportsDot, active, pr
   return <>
     {connected && <div className="scale-device">
       <div className="row-copy">
-        <p>{status.name || '저울'}</p>
-        <p className="row-detail">{[status.kind === 'stale' ? '측정 갱신 지연' : '연결됨', deviceInfo,
-          status.batteryPercent !== undefined ? `배터리 ${status.batteryPercent}%` : ''].filter(Boolean).join(' · ')}</p>
+        <p>{status.name || text.scale}</p>
+        <p className="row-detail">{[status.kind === 'stale' ? text.staleReading : text.connected, deviceInfo,
+          status.batteryPercent !== undefined ? text.batteryPercent(status.batteryPercent) : ''].filter(Boolean).join(' · ')}</p>
       </div>
-      <Button busy={busy} onClick={disconnect}>연결 해제</Button>
+      <Button busy={busy} onClick={disconnect}>{text.disconnectScale}</Button>
     </div>}
     {message && <Notice tone={failed ? 'error' : 'neutral'}>{message}</Notice>}
     {(showDot || showMock) && <div className="menu-stack">
       {showDot && <Button variant="primary" busy={busy} onClick={() => choose('dot')}>
-        {current === 'dot' && status.kind === 'stale' ? 'Bluetooth 저울 재연결' : 'Bluetooth 저울 연결'}
+        {current === 'dot' && status.kind === 'stale' ? text.reconnectBluetooth : text.connectBluetooth}
       </Button>}
       {showMock && <Button variant={showDot || connected ? 'secondary' : 'primary'} busy={busy} onClick={() => choose('mock')}>
-        {current === 'mock' && status.kind === 'stale' ? 'Mock 저울 재연결' : 'Mock 저울 연결'}
+        {current === 'mock' && status.kind === 'stale' ? text.reconnectMock : text.connectMock}
       </Button>}
     </div>}
-    {!connected && !canBluetooth && <p className="muted">실제 저울을 연결하려면 HTTPS에서 Android Chrome으로 열어주세요.</p>}
-    {!connected && canBluetooth && !supportsDot && <p className="muted">TIMEMORE DOT 실기기 검증 대기 중</p>}
+    {!connected && !canBluetooth && <p className="muted">{text.bluetoothHelp}</p>}
+    {!connected && canBluetooth && !supportsDot && <p className="muted">{text.dotPending}</p>}
   </>
 }

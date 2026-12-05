@@ -1,40 +1,40 @@
 <!doctype html>
-<html lang="ko">
+<html lang="%locale%">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="__RILL_CANVAS__">
-  <title>rill · DOT 진단</title>
+  <title>%text.diagnosticPageTitle%</title>
   <link rel="stylesheet" href="/src/app/styles.css">
 </head>
 <body>
   <main class="app-shell diagnostic">
     <header class="screen-header">
       <div class="header-title">
-        <a href="./" class="button button--icon" aria-label="브루잉으로 돌아가기">
+        <a href="./" class="button button--icon" aria-label="%text.backToBrew%">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path data-back-icon /></svg>
         </a>
-        <h1>DOT 진단</h1>
+        <h1>%text.diagnosticTitle%</h1>
       </div>
     </header>
-    <p class="muted">Android Chrome에서 DOT를 선택한 뒤, 알려진 추로 측정값을 기록하세요.</p>
+    <p class="muted">%text.diagnosticIntro%</p>
     <div class="actions">
-      <button id="connect" class="button button--primary">연결</button>
-      <button id="disconnect" class="button button--quiet">연결 해제</button>
+      <button id="connect" class="button button--primary">%text.connect%</button>
+      <button id="disconnect" class="button button--quiet">%text.disconnectScale%</button>
     </div>
     <p id="status" class="notice" role="status"></p>
-    <label class="field"><span>송신 CRC</span>
-      <select id="crc"><option value="reflected">Reflected</option><option value="msb">MSB-first</option><option value="reserved-zero">Zero</option></select>
+    <label class="field"><span>%text.diagnosticCrc%</span>
+      <select id="crc"><option value="reflected">%text.crcReflected%</option><option value="msb">%text.crcMsb%</option><option value="reserved-zero">%text.crcZero%</option></select>
     </label>
     <div class="actions">
-      <button data-cmd="6" class="button button--secondary">단위 읽기</button>
-      <button data-cmd="5" class="button button--secondary">배터리 읽기</button>
-      <button data-cmd="13" class="button button--secondary">영점 요청</button>
+      <button data-cmd="6" class="button button--secondary">%text.readUnit%</button>
+      <button data-cmd="5" class="button button--secondary">%text.readBattery%</button>
+      <button data-cmd="13" class="button button--secondary">%text.requestTare%</button>
     </div>
-    <label class="field"><span>실측 메모</span><input id="note" placeholder="예: 10 g 추를 올림"></label>
+    <label class="field"><span>%text.diagnosticNote%</span><input id="note" placeholder="%text.diagnosticNoteExample%"></label>
     <div class="actions">
-      <button id="mark" class="button button--secondary">메모 추가</button>
-      <button id="download" class="button button--primary">캡처 저장</button>
+      <button id="mark" class="button button--secondary">%text.addNote%</button>
+      <button id="download" class="button button--primary">%text.saveCapture%</button>
     </div>
     <pre id="log" class="diagnostic-log"></pre>
   </main>
