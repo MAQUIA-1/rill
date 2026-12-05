@@ -60,7 +60,7 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
       data-active={phase.start >= activeStart && phase.start < activeEnd || undefined} />)}
     {!mini && guide.reminders.map(({ sec, text }, index) => <line key={index} className="reminder-mark"
       data-active={activeReminder === index || undefined}
-      x1={x(sec)} x2={x(sec)} y1={timelineY - (activeReminder === index ? 7 : 3)} y2={timelineY + (activeReminder === index ? 11 : 7)}>
+      x1={x(sec)} x2={x(sec)} y1={timelineY - 3} y2={timelineY + 7}>
       <title>{text}</title>
     </line>)}
     {!mini && guide.pours.map((point, i) => {

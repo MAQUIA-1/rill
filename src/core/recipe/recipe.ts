@@ -67,6 +67,17 @@ export const defaultStageName = (number: number) => text.stepNumber(number)
 export interface GuidePoint { sec: number; weightG: number }
 export interface Phase { start: number; end: number; label: string; flowGps: number }
 export interface GuideReminder { sec: number; text: string }
+const reminderDisplaySeconds = 10
+
+export function reminderWindow(reminders: readonly GuideReminder[], sec: number) {
+  const index = reminders.findLastIndex((reminder) => reminder.sec <= sec)
+  const current = reminders[index]
+  const expires = current ? current.sec + reminderDisplaySeconds : 0
+  const active = current && sec < expires ? current : undefined
+  const nextUpdate = Math.min(reminders[index + 1]?.sec ?? Infinity, active ? expires : Infinity)
+  return { active, nextUpdate }
+}
+
 export interface Guide {
   points: GuidePoint[]
   pours: GuidePoint[]
