@@ -8,17 +8,14 @@ import { BrewView } from '../features/brew/BrewView'
 import { ImportRecipe } from '../features/recipes/ImportRecipe'
 import { Library } from '../features/recipes/Library'
 import { RecipeEditor } from '../features/recipes/RecipeEditor'
-import { bluetoothAvailable } from '../features/settings/BrewSettingsSheet'
+import { bluetoothAvailable } from '../features/settings/ScaleSheet'
 import { UpdatePrompt } from '../pwa/UpdatePrompt'
 import { useWakeLock } from '../pwa/useWakeLock'
 import { defaultPreferences, loadLibrary, removeRecipe, savePreferences, saveRecipe, type RecipeRow } from '../storage/recipes'
+import { ConfirmActions } from '../ui/components/ConfirmActions'
+import { Sheet } from '../ui/components/Sheet'
+import { useAppRoute } from './useAppRoute'
 
-const subscribeHash = (listener: () => void) => {
-  window.addEventListener('hashchange', listener)
-  return () => window.removeEventListener('hashchange', listener)
-}
-const readHash = () => location.hash
-const navigate = (route: string) => { location.hash = route }
 const message = (error: unknown) => error instanceof Error ? error.message : '로컬 저장소에 접근할 수 없습니다.'
 
 export function App() {
@@ -30,7 +27,8 @@ export function App() {
   const [loading, setLoading] = useState(true)
   const [storageError, setStorageError] = useState('')
   const [fileImport, setFileImport] = useState<Recipe>()
-  const hash = useSyncExternalStore(subscribeHash, readHash)
+  const route = useAppRoute()
+  const { hash, navigate } = route
   const stage = useSyncExternalStore(engine.subscribe, () => engine.snapshot().stage)
   const active = sessionActive(stage)
   const finished = stage === 'finished'
@@ -103,11 +101,11 @@ export function App() {
       }} />
       : !active && (library || editor || hash === '#/import')
         ? editor && (creating || editing)
-          ? <RecipeEditor key={hash} source={editing?.recipe} close={() => navigate('#/recipes')} save={async (recipe) => {
+          ? <RecipeEditor key={hash} source={editing?.recipe} onDirtyChange={route.setDirty} close={() => navigate('#/recipes')} save={async (recipe) => {
             await persist(recipe, editing?.id)
-            navigate('#/recipes')
+            route.go('#/recipes')
           }} />
-          : <Library rows={rows} select={(selectedId) => { preference({ selectedId }); navigate('#/') }} close={() => navigate('#/')}
+          : <Library rows={rows} selectedId={selected ? prefs.selectedId : undefined} select={(selectedId) => { preference({ selectedId }); navigate('#/') }} close={() => navigate('#/')}
             edit={(row) => navigate(`#/recipes/${row.id}`)} create={() => navigate('#/recipes/new')}
             restore={async () => { await persist(dailyRecipe) }}
             remove={async (row) => {
@@ -120,6 +118,8 @@ export function App() {
         : <BrewView engine={engine} selected={selected} showGuide={prefs.showGuide} setGuide={(showGuide) => preference({ showGuide })}
           detectPour={prefs.detectPour ?? true} setDetectPour={(detectPour) => preference({ detectPour })}
           openLibrary={() => navigate('#/recipes')} connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} supportsDot={!!dot} />}
-    <UpdatePrompt engine={engine} active={active} finished={finished} />
+    {route.destination && <Sheet title="레시피 편집 나가기" description="저장하지 않은 변경사항이 사라집니다." close={route.keepEditing}
+      footer={<ConfirmActions label="변경사항 버리기" tone="danger" cancel={route.keepEditing} confirm={route.discardDraft} />} />}
+    <UpdatePrompt engine={engine} active={active} finished={finished} editing={route.dirty} />
   </main>
 }

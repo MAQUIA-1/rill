@@ -8,6 +8,7 @@ import { Icon } from '../../ui/components/Icon'
 import { LiveChart } from '../../ui/graph/LiveChart'
 import { FlowGauge } from '../../ui/graph/FlowGauge'
 import { BrewSettingsSheet } from '../settings/BrewSettingsSheet'
+import { ScaleSheet } from '../settings/ScaleSheet'
 import { BrewReminder } from './BrewReminder'
 
 export function BrewView({ engine, selected, showGuide, setGuide, detectPour, setDetectPour, openLibrary, connect, disconnect, supportsDot }: {
@@ -58,13 +59,16 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
     : state.endedWith === 'stale' ? '완료 시 측정 중단 · 마지막 측정값' : ''
   const status = error || (finished ? endStatus : linkStatus || (state.overloaded ? '저울 과부하' : ''))
     || (armed ? '붓기 감지 대기 중' : state.zeroShift ? '영점 또는 무게 급변 감지' : state.negative ? '음수 무게 감지' : '')
+    || (finished ? '추출 완료' : brewing ? '추출 중' : '')
+  const scaleName = state.scale.kind === 'ready' || state.scale.kind === 'stale' ? state.scale.name || '저울 연결됨' : undefined
+  const scaleLabel = state.stage === 'idle' && !scaleName ? undefined : scaleName ?? '연결 안 됨'
 
   const connecting = state.scale.kind === 'connecting' || (state.stage === 'idle' && busy)
   const awaitingSample = state.stage === 'idle' && state.scale.kind === 'ready'
   const primaryLabel = armed ? '감지 대기 취소' : brewing ? '추출 완료' : finished ? '새 추출'
     : ready ? detectPour ? '붓기 감지 대기 시작' : '추출 시작'
     : connecting ? '저울 연결 중' : awaitingSample ? '첫 측정 대기 중' : '저울 연결'
-  const primaryIcon = active ? 'finish' : finished ? 'reset' : ready ? 'play' : 'bluetooth'
+  const primaryIcon = armed ? 'close' : brewing ? 'finish' : finished ? 'reset' : ready ? 'play' : 'bluetooth'
   const viewLabel = overview ? '확대 보기' : '전체 보기'
   const canChangeView = brewing || finished || (showGuide && !!guide)
 
@@ -129,7 +133,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
         <FlowGauge engine={engine} guide={showGuide ? guide : undefined} review={reviewing ? reviewPoint ?? null : undefined} />
       </div>
     </div>
-    {status && <p className="brew-status" role="status">{status}</p>}
+    {status && <p className={`brew-status${error || state.scale.kind === 'error' ? ' notice--error' : ''}`} role="status">{status}</p>}
     <LiveChart engine={engine} guide={guide} showGuide={showGuide} overview={overview}
       review={canReview ? { sec: reviewSec, point: reviewPoint, duration, seek } : undefined} />
     {reminders?.length ? <BrewReminder engine={engine} reminders={reminders} meta={meta} />
@@ -150,12 +154,13 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
       {canChangeView && <IconButton className="brew-viewport" icon={overview ? 'live' : 'overview'}
         label={viewLabel} onClick={() => setView(!overview)} />}
     </div>
-    {sheet === 'reset' && <Sheet title="새 추출" description="완료한 추출을 지우고 준비 화면으로 돌아갑니다." close={() => setSheet(undefined)}>
-      <ConfirmActions label="새 추출" tone="danger" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />
-    </Sheet>}
-    {sheet && sheet !== 'reset' && <BrewSettingsSheet mode={sheet} status={error ? { ...state.scale, message: error } : state.scale} current={driver?.id} busy={busy} showGuide={showGuide}
-      hasRecipe={!!recipe} supportsDot={supportsDot} active={active} detectPour={detectPour} close={() => setSheet(undefined)}
-      toggleGuide={setGuide} toggleDetectPour={setDetectPour}
+    {sheet === 'reset' && <Sheet title="새 추출" description="완료한 추출을 지우고 준비 화면으로 돌아갑니다." close={() => setSheet(undefined)}
+      footer={<ConfirmActions label="새 추출" tone="danger" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />} />}
+    {sheet === 'settings' && <BrewSettingsSheet scaleLabel={scaleLabel} showGuide={showGuide} hasRecipe={!!recipe} active={active}
+      detectPour={detectPour} close={() => setSheet(undefined)} openScale={() => setSheet('connect')}
+      toggleGuide={setGuide} toggleDetectPour={setDetectPour} />}
+    {sheet === 'connect' && <ScaleSheet status={state.scale} problem={error} current={driver?.id} busy={busy}
+      supportsDot={supportsDot} active={active} close={() => setSheet(undefined)}
       choose={(kind) => void connectionAction(() => connect(kind), true)}
       disconnect={() => void connectionAction(disconnect, false)} />}
   </section>

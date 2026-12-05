@@ -7,8 +7,12 @@
   --text-secondary: #8C9699;
   --accent: #CAFCE8;
   --action: #DAE6E3;
+  --action-hover: #EDF6F3;
   --border: #414C50;
+  --border-hover: #69777B;
   --danger: #E7A896;
+  --danger-hover: #F4C1B3;
+  --danger-surface-hover: #392A28;
   --scrim: #090D10A8;
   --guide: #687E77;
   --track: #354840;

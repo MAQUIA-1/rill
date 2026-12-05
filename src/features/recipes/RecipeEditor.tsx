@@ -1,91 +1,62 @@
-import { useId, useMemo, useState, type FormEvent } from 'react'
-import { defaultStageName, deriveGuide, emptyRecipe, formatNumber, MIN_QUANTITY, RECIPE_MAX_SECONDS, RECIPE_NOTES_LIMIT, recipeSchema, REMINDER_LIMIT, REMINDER_TEXT_LIMIT, STAGE_NAME_LIMIT, STEP_LIMIT, stepIssue, type Recipe, type RecipeStage } from '../../core/recipe/recipe'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { defaultStageName, deriveGuide, emptyRecipe, formatNumber, MIN_QUANTITY, RECIPE_MAX_SECONDS, RECIPE_NOTES_LIMIT, recipeSchema, REMINDER_LIMIT, REMINDER_TEXT_LIMIT, STEP_LIMIT, stepIssue, type Recipe } from '../../core/recipe/recipe'
 import { Icon } from '../../ui/components/Icon'
 import { Button, IconButton } from '../../ui/components/Button'
-import { ScreenHeader } from '../../ui/components/ScreenHeader'
+import { ConfirmActions } from '../../ui/components/ConfirmActions'
 import { Sheet } from '../../ui/components/Sheet'
+import { ScreenHeader } from '../../ui/components/ScreenHeader'
 import { ProfilePreview } from '../../ui/graph/ProfilePreview'
+import { draftProfile, numberIssue, numeric, NUMERIC_INPUT_LIMIT, stageValue, type ReminderDraft, type StageField, type StepDraft } from './recipeDraft'
+import { StageSettings, type StageChanges } from './StageSettings'
 import { useStageReorder } from './useStageReorder'
 
-type StepDraft = { type: 'step'; key: number; name: string; waterG: string; pourSec: string; waitSec: string }
-type ReminderDraft = { type: 'reminder'; key: number; text: string; atSec: string }
-type Stage = StepDraft | ReminderDraft
-type StageField = 'waterG' | 'pourSec' | 'waitSec'
-const NUMERIC_INPUT_LIMIT = 16
 const stageFields: { key: StageField; label: string; unit: string; min: number; max: number }[] = [
   { key: 'waterG', label: '물', unit: 'g', min: 0, max: 2000 },
   { key: 'pourSec', label: '붓기', unit: '초', min: 0, max: 600 },
   { key: 'waitSec', label: '대기', unit: '초', min: 0, max: 600 },
 ]
-const numeric = (value: string) => /^(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(value.trim())
-  ? Number(value.trim().replace(',', '.')) : NaN
-
-function numberIssue(value: string, min: number, max: number, optional = false) {
-  if (value.trim() === '') return optional ? '' : '값을 입력하세요.'
-  const number = numeric(value)
-  return Number.isFinite(number) && number >= min && number <= max ? '' : `${min}–${max} 범위로 입력하세요.`
-}
-
-function stageValue(stage: Stage): RecipeStage {
-  if (stage.type === 'reminder') return {
-    type: 'reminder', text: stage.text.trim(),
-    ...(stage.atSec.trim() ? { atSec: numeric(stage.atSec) } : {}),
-  }
-  return {
-    type: 'step', name: stage.name.trim() || undefined,
-    waterG: numeric(stage.waterG), pourSec: numeric(stage.pourSec), waitSec: numeric(stage.waitSec),
-  }
-}
-
-export function RecipeEditor({ source, save, close }: {
+export function RecipeEditor({ source, save, close, onDirtyChange }: {
   source?: Recipe
   save: (recipe: Recipe) => Promise<void>
   close: () => void
+  onDirtyChange: (dirty: boolean) => void
 }) {
   const initial = source ?? emptyRecipe
   const [name, setName] = useState(initial.name)
   const [dose, setDose] = useState(String(initial.doseG))
   const [temp, setTemp] = useState(initial.waterTempC?.toString() ?? '')
   const [prepNote, setPrepNote] = useState(initial.prepNote ?? '')
-  const [stages, setStages] = useState<Stage[]>(() => initial.profile.map((stage, key) =>
-    stage.type === 'reminder' ? { ...stage, key, atSec: stage.atSec?.toString() ?? '' } : {
-      type: 'step', key, name: stage.name ?? '', waterG: String(stage.waterG),
-      pourSec: String(stage.pourSec), waitSec: String(stage.waitSec),
-    }))
+  const [initialDraft] = useState(() => draftProfile(initial.profile))
+  const [stages, setStages] = useState(initialDraft.steps)
+  const [reminders, setReminders] = useState(initialDraft.reminders)
+  const [reminderToRemove, setReminderToRemove] = useState<ReminderDraft>()
+  const newReminder = useRef<number | undefined>(undefined)
   const [nextKey, setNextKey] = useState(initial.profile.length)
   const [menu, setMenu] = useState<number>()
-  const [flowDraft, setFlowDraft] = useState('')
-  const [flowEdited, setFlowEdited] = useState(false)
+  const [stageDirty, setStageDirty] = useState(false)
   const [issues, setIssues] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const formId = useId()
   const reorder = useStageReorder(moveStage)
   const guide = useMemo(() => deriveGuide({
-    profile: stages.filter((stage) => stage.type === 'reminder' ? !!stage.text.trim() && !numberIssue(stage.atSec, 0, RECIPE_MAX_SECONDS, true)
-      : stageFields.every(({ key, min, max }) => !numberIssue(stage[key], min, max))
-      && !stepIssue(numeric(stage.waterG), numeric(stage.pourSec))).map(stageValue),
-  }), [stages])
+    profile: [
+      ...stages.filter((stage) => stageFields.every(({ key, min, max }) => !numberIssue(stage[key], min, max)) &&
+        !stepIssue(numeric(stage.waterG), numeric(stage.pourSec))),
+      ...reminders.filter(({ text, atSec }) => text.trim() && !numberIssue(atSec, 0, RECIPE_MAX_SECONDS)),
+    ].map(stageValue),
+  }), [stages, reminders])
   const ratio = !numberIssue(dose, MIN_QUANTITY, 500) && guide.totalG > 0 ? '1:' + formatNumber(guide.totalG / numeric(dose), 2) : '—'
   const stageIndex = stages.findIndex((stage) => stage.key === menu)
   const current = stages[stageIndex]
-  const stepCount = stages.filter((stage) => stage.type === 'step').length
-  const canAddReminder = stages.length - stepCount < REMINDER_LIMIT
-  const fallbackName = (index: number) => defaultStageName(stages.slice(0, index + 1).filter((stage) => stage.type === 'step').length)
-  const labelFor = (stage: StepDraft, index: number) => stage.name.trim() || fallbackName(index)
-  const currentStep = current?.type === 'step' ? current : undefined
-  const canEditFlow = currentStep && numeric(currentStep.waterG) >= MIN_QUANTITY
+  const dirty = stageDirty || name !== initial.name || dose !== String(initial.doseG) || temp !== (initial.waterTempC?.toString() ?? '') ||
+    prepNote !== (initial.prepNote ?? '') || JSON.stringify(stages) !== JSON.stringify(initialDraft.steps) ||
+    JSON.stringify(reminders) !== JSON.stringify(initialDraft.reminders)
+  useLayoutEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
 
   function updateStep(key: number, changes: Partial<Pick<StepDraft, 'name' | StageField>>) {
-    setStages((rows) => rows.map((row) => row.type === 'step' && row.key === key ? { ...row, ...changes } : row))
+    setStages((rows) => rows.map((row) => row.key === key ? { ...row, ...changes } : row))
     setFormError('')
-  }
-
-  function openOptions(stage: Stage) {
-    const speed = stage.type === 'step' ? numeric(stage.waterG) / numeric(stage.pourSec) : NaN
-    setFlowDraft(Number.isFinite(speed) && speed > 0 ? formatNumber(speed, 3) : '')
-    setFlowEdited(false)
-    setMenu(stage.key)
   }
 
   function issue(key: string, value: string) {
@@ -107,13 +78,21 @@ export function RecipeEditor({ source, save, close }: {
     return issues[key] ? <small className="field-error" id={`${formId}-${key}`}>{issues[key]}</small> : null
   }
 
-  function add(type: Stage['type'], index = stages.length) {
-    const stage: Stage = type === 'reminder' ? { type, key: nextKey, text: '', atSec: '' }
-      : { type, key: nextKey, name: '', waterG: '100', pourSec: '20', waitSec: '0' }
-    setStages((rows) => rows.toSpliced(index, 0, stage))
+  function addStep() {
+    setStages((rows) => [...rows, { type: 'step', key: nextKey, name: '', waterG: '100', pourSec: '20', waitSec: '0' }])
     setNextKey(nextKey + 1)
-    setMenu(undefined)
     setFormError('')
+  }
+
+  function addReminder() {
+    newReminder.current = nextKey
+    setReminders((rows) => [...rows, { type: 'reminder', key: nextKey, text: '', atSec: '' }])
+    setNextKey(nextKey + 1)
+    setFormError('')
+  }
+
+  function updateReminder(key: number, change: Pick<ReminderDraft, 'text'> | Pick<ReminderDraft, 'atSec'>) {
+    setReminders((rows) => rows.map((row) => row.key === key ? { ...row, ...change } : row))
   }
 
   function moveStage(key: number, index: number) {
@@ -124,8 +103,10 @@ export function RecipeEditor({ source, save, close }: {
     })
   }
 
-  function shift(delta: -1 | 1) {
-    if (current) moveStage(current.key, stageIndex + delta)
+  function applyStage({ name, pourSec }: StageChanges) {
+    if (!current) return
+    updateStep(current.key, { name, pourSec: pourSec ?? current.pourSec })
+    if (pourSec !== undefined) issue(`${current.key}-pourSec`, '')
     setMenu(undefined)
   }
 
@@ -137,12 +118,11 @@ export function RecipeEditor({ source, save, close }: {
       dose: numberIssue(dose, MIN_QUANTITY, 500),
       temp: numberIssue(temp, 0, 100, true),
     }
+    for (const reminder of reminders) {
+      errors[`${reminder.key}-text`] = reminder.text.trim() ? '' : '리마인더 내용을 입력하세요.'
+      errors[`${reminder.key}-atSec`] = numberIssue(reminder.atSec, 0, RECIPE_MAX_SECONDS)
+    }
     for (const stage of stages) {
-      if (stage.type === 'reminder') {
-        errors[`${stage.key}-text`] = stage.text.trim() ? '' : '리마인더 내용을 입력하세요.'
-        errors[`${stage.key}-atSec`] = numberIssue(stage.atSec, 0, RECIPE_MAX_SECONDS, true)
-        continue
-      }
       for (const { key, min, max } of stageFields) errors[`${stage.key}-${key}`] = numberIssue(stage[key], min, max)
       if (!errors[`${stage.key}-waterG`] && !errors[`${stage.key}-pourSec`]) {
         errors[`${stage.key}-pourSec`] = stepIssue(numeric(stage.waterG), numeric(stage.pourSec))
@@ -155,7 +135,7 @@ export function RecipeEditor({ source, save, close }: {
     }
     const result = recipeSchema.safeParse({
       version: initial.version, name, doseG: numeric(dose), waterTempC: temp.trim() ? numeric(temp) : undefined,
-      profile: stages.map(stageValue), prepNote: prepNote.trim() || undefined,
+      profile: [...stages, ...reminders].map(stageValue), prepNote: prepNote.trim() || undefined,
     })
     if (!result.success) {
       setFormError(result.error.issues[0].message)
@@ -196,41 +176,19 @@ export function RecipeEditor({ source, save, close }: {
         <div className="stage-grid stage-head" aria-hidden="true"><span>단계</span>{stageFields.map((f) => <span key={f.key}>{f.label} · {f.unit}</span>)}</div>
         <div ref={reorder.list} className="stage-list" data-reordering={!!reorder.drop || undefined}>
           {stages.map((stage, index) => {
-            const label = stage.type === 'step' ? labelFor(stage, index) : '리마인더'
-            const actionLabel = stage.type === 'step' ? `${label} 단계` : `${label} ${index + 1}`
+            const label = stage.name.trim() || defaultStageName(index + 1)
+            const actionLabel = `${label} 단계`
             const drop = reorder.drop
             const placement = drop && drop.target === index && drop.source !== index
               ? drop.source < index ? 'after' : 'before' : undefined
             return <div className="stage-grid" key={stage.key} data-dragged={drop?.source === index || undefined} data-drop={placement}>
               <IconButton icon="grip" className="stage-grip" label={`${actionLabel} 순서 이동`}
-                aria-keyshortcuts="ArrowUp ArrowDown" title="끌어서 순서 이동" {...reorder.handleProps(stage.key, index)} />
+                aria-keyshortcuts="ArrowUp ArrowDown" title="끌거나 방향키로 순서 이동" {...reorder.handleProps(stage.key, index)} />
               <Button className="stage-name" aria-label={`${actionLabel} 설정`} aria-haspopup="dialog"
-                title={`${label} 설정`} onClick={() => openOptions(stage)}>
+                title={`${label} 설정`} onClick={() => setMenu(stage.key)}>
                 <span>{label}</span><Icon name="settings" />
               </Button>
-              {stage.type === 'reminder' ? <>
-                <label className="field reminder-text">
-                  <span className="sr-only">리마인더 내용</span>
-                  <textarea rows={1} value={stage.text} maxLength={REMINDER_TEXT_LIMIT} placeholder="내용"
-                    aria-invalid={!!issues[`${stage.key}-text`]}
-                    aria-describedby={issues[`${stage.key}-text`] ? `${formId}-${stage.key}-text` : undefined}
-                    onChange={(event) => {
-                      const text = event.target.value
-                      setStages((rows) => rows.map((row) => row.key === stage.key ? { ...stage, text } : row))
-                      issue(`${stage.key}-text`, '')
-                    }} />
-                  <span className="reminder-text-preview" aria-hidden="true">{stage.text}</span>
-                  {message(`${stage.key}-text`)}
-                </label>
-                <label className="field reminder-time">
-                  <span className="sr-only">리마인더 시각 (추출 시작 기준 초)</span>
-                  <input placeholder="자동" {...fieldProps(`${stage.key}-atSec`, stage.atSec, (atSec) => {
-                    setStages((rows) => rows.map((row) => row.key === stage.key ? { ...stage, atSec } : row))
-                  }, 0, RECIPE_MAX_SECONDS, true)} />
-                  <span className="reminder-time-unit" aria-hidden="true">초</span>
-                  {message(`${stage.key}-atSec`)}
-                </label>
-              </> : stageFields.map(({ key, min, max, label: fieldLabel, unit }) => <label className="field" key={key}>
+              {stageFields.map(({ key, min, max, label: fieldLabel, unit }) => <label className="field" key={key}>
                 <span className="sr-only">{label} {fieldLabel} ({unit})</span>
                 <input {...fieldProps(`${stage.key}-${key}`, stage[key], (value) => {
                   updateStep(stage.key, { [key]: value })
@@ -242,9 +200,51 @@ export function RecipeEditor({ source, save, close }: {
           })}
         </div>
         <div className="actions">
-          <Button disabled={stepCount >= STEP_LIMIT} onClick={() => add('step')}>+ 단계</Button>
-          <Button disabled={!canAddReminder} onClick={() => add('reminder')}>+ 리마인더</Button>
+          <Button disabled={stages.length >= STEP_LIMIT} onClick={addStep}>+ 단계</Button>
         </div>
+      </section>
+      <section className="editor-section editor-reminders" aria-labelledby={`${formId}-reminders`}>
+        <header>
+          <div>
+            <h2 id={`${formId}-reminders`}>리마인더</h2>
+            {!!reminders.length && <span className="reminder-caption">추출 시작 기준</span>}
+          </div>
+          <Button disabled={reminders.length >= REMINDER_LIMIT} aria-label="리마인더 추가" onClick={addReminder}>+ 추가</Button>
+        </header>
+        {!!reminders.length && <div className="reminder-list">
+          {reminders.map((reminder, index) => <div className="reminder-row" key={reminder.key}>
+            <label className="field reminder-text">
+              <span className="sr-only">리마인더 내용</span>
+              <textarea rows={1} value={reminder.text} maxLength={REMINDER_TEXT_LIMIT} placeholder="내용"
+                ref={(element) => {
+                  if (element && newReminder.current === reminder.key) {
+                    newReminder.current = undefined
+                    element.focus()
+                  }
+                }}
+                aria-invalid={!!issues[`${reminder.key}-text`]}
+                aria-describedby={issues[`${reminder.key}-text`] ? `${formId}-${reminder.key}-text` : undefined}
+                onChange={(event) => {
+                  updateReminder(reminder.key, { text: event.target.value })
+                  issue(`${reminder.key}-text`, '')
+                }} />
+              <span className="reminder-text-preview" aria-hidden="true">{reminder.text}</span>
+              {message(`${reminder.key}-text`)}
+            </label>
+            <label className="field reminder-time">
+              <span className="sr-only">리마인더 시각 (추출 시작 기준 초)</span>
+              <span className="reminder-time-input">
+                <input placeholder="시각" {...fieldProps(`${reminder.key}-atSec`, reminder.atSec, (atSec) => {
+                  updateReminder(reminder.key, { atSec })
+                }, 0, RECIPE_MAX_SECONDS)} />
+                <span className="reminder-time-unit" aria-hidden="true">초</span>
+              </span>
+              {message(`${reminder.key}-atSec`)}
+            </label>
+            <IconButton icon="trash" tone="danger" label={`리마인더 ${index + 1} 삭제`} title="리마인더 삭제" aria-haspopup="dialog"
+              onClick={() => setReminderToRemove(reminder)} />
+          </div>)}
+        </div>}
       </section>
       <label className="field editor-section editor-prep-note"><span>준비 메모</span>
         <textarea value={prepNote} maxLength={RECIPE_NOTES_LIMIT} rows={3} placeholder="예: C40 22클릭 · V60 · 아바카"
@@ -252,40 +252,14 @@ export function RecipeEditor({ source, save, close }: {
       </label>
       {formError && <p role="alert" className="notice notice--error">{formError}</p>}
     </form>
-    {current && <Sheet title={currentStep ? '단계 설정' : '리마인더 설정'} close={() => setMenu(undefined)}>
-      {current.type === 'reminder' && <p className="muted">시각은 추출 시작 기준입니다. 비워두면 앞 단계가 끝날 때 표시됩니다.</p>}
-      {currentStep && <div className="stage-options">
-        <label className="field"><span>단계 이름</span>
-          <input value={currentStep.name} placeholder={fallbackName(stageIndex)} maxLength={STAGE_NAME_LIMIT}
-            onChange={(event) => updateStep(currentStep.key, { name: event.target.value })} />
-        </label>
-        {canEditFlow && <label className="field"><span>참고 유량 · g/s</span>
-          <input inputMode="decimal" maxLength={NUMERIC_INPUT_LIMIT} value={flowDraft} onChange={(event) => {
-            setFlowDraft(event.target.value)
-            setFlowEdited(true)
-          }} />
-        </label>}
-      </div>}
-      <div className="actions">
-        <Button disabled={stageIndex === 0} onClick={() => shift(-1)}>위로 이동</Button>
-        <Button disabled={stageIndex === stages.length - 1} onClick={() => shift(1)}>아래로 이동</Button>
-        {currentStep && <Button variant="quiet" disabled={!canAddReminder} onClick={() => add('reminder', stageIndex + 1)}>아래에 리마인더 추가</Button>}
-        <Button variant="quiet" tone="danger" disabled={!!currentStep && stepCount === 1}
-          onClick={() => { setStages(stages.filter((stage) => stage.key !== menu)); setMenu(undefined); setFormError('') }}>
-          {currentStep ? '단계 삭제' : '리마인더 삭제'}
-        </Button>
-      </div>
-      {currentStep && canEditFlow && <div className="actions actions--end">
-        <Button variant="primary"
-          disabled={!flowEdited || !(numeric(flowDraft) > 0) || !!numberIssue(currentStep.waterG, MIN_QUANTITY, 2000) ||
-            !!numberIssue(String(Number((numeric(currentStep.waterG) / numeric(flowDraft)).toFixed(6))), MIN_QUANTITY, 600)}
-          onClick={() => {
-            const pourSec = Number((numeric(currentStep.waterG) / numeric(flowDraft)).toFixed(6)).toString()
-            updateStep(currentStep.key, { pourSec })
-            issue(`${currentStep.key}-pourSec`, '')
-            setMenu(undefined)
-          }}>유량 적용</Button>
-      </div>}
-    </Sheet>}
+    {current && <StageSettings key={current.key} step={current} fallbackName={defaultStageName(stageIndex + 1)}
+      canRemove={stages.length > 1} apply={applyStage} close={() => setMenu(undefined)} onDirtyChange={setStageDirty}
+      remove={() => { setStages(stages.toSpliced(stageIndex, 1)); setMenu(undefined); setFormError('') }} />}
+    {reminderToRemove && <Sheet title="리마인더 삭제" description={reminderToRemove.text || undefined} close={() => setReminderToRemove(undefined)}
+      footer={<ConfirmActions label="삭제" tone="danger" cancel={() => setReminderToRemove(undefined)} confirm={() => {
+        setReminders((rows) => rows.filter((row) => row.key !== reminderToRemove.key))
+        setReminderToRemove(undefined)
+        setFormError('')
+      }} />} />}
   </section>
 }

@@ -30,6 +30,11 @@ function setControls() {
   commands.forEach((button) => { button.disabled = !connected || busy })
 }
 
+function showStatus(message: string, error = false) {
+  status.classList.toggle('notice--error', error)
+  status.textContent = message
+}
+
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ')
 const transport = new WebBluetoothTransport(dotGatt, (view) => {
   const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
@@ -39,7 +44,7 @@ const transport = new WebBluetoothTransport(dotGatt, (view) => {
   record({ direction: 'rx', bytes: hex(bytes), decoded })
 }, () => {
   connected = false
-  status.textContent = '연결 끊김'
+  showStatus('연결 끊김')
   record({ event: 'link lost' })
   setControls()
 })
@@ -48,15 +53,15 @@ connect.onclick = async () => {
   busy = true
   setControls()
   streams = newStreams()
-  status.textContent = '연결 중'
+  showStatus('연결 중')
   try {
     await transport.connect()
     info = await transport.readInformation(dotInformation)
     connected = true
-    status.textContent = JSON.stringify(info)
+    showStatus('저울 연결됨')
     record({ event: 'connected', info })
   } catch (error) {
-    status.textContent = String(error)
+    showStatus(error instanceof Error ? error.message : '저울에 연결할 수 없습니다.', true)
     record({ event: 'connection failed', error: String(error) })
   } finally {
     busy = false
@@ -66,7 +71,7 @@ connect.onclick = async () => {
 disconnect.onclick = () => {
   transport.disconnect()
   connected = false
-  status.textContent = '연결 해제'
+  showStatus('연결 해제')
   record({ event: 'disconnected' })
   setControls()
 }
@@ -75,7 +80,7 @@ commands.forEach((button) => {
     const command = Number(button.dataset.cmd)
     if (!connected || busy || performance.now() - lastWrite < 1000) return
     if (command === 13 && info.model !== 'TES017') {
-      status.textContent = 'TES017 모델 확인 후 영점 요청이 가능합니다.'
+      showStatus('TES017 모델 확인 후 영점 요청이 가능합니다.', true)
       return
     }
     lastWrite = performance.now()
@@ -87,6 +92,7 @@ commands.forEach((button) => {
       await transport.write(bytes)
       record({ direction: 'tx', command, mode, bytes: hex(bytes) })
     } catch (error) {
+      showStatus('저울에 명령을 보내지 못했습니다.', true)
       record({ event: 'write failed', error: String(error) })
     } finally {
       busy = false

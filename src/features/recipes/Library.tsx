@@ -10,8 +10,9 @@ import { Sheet } from '../../ui/components/Sheet'
 import { ProfilePreview } from '../../ui/graph/ProfilePreview'
 import { downloadRecipe, shareRecipe } from './shareActions'
 
-export function Library({ rows, select, edit, create, restore, remove, duplicate, preview, close }: {
+export function Library({ rows, selectedId, select, edit, create, restore, remove, duplicate, preview, close }: {
   rows: RecipeRow[]
+  selectedId?: string
   select: (id?: string) => void
   edit: (row: RecipeRow) => void
   create: () => void
@@ -50,12 +51,17 @@ export function Library({ rows, select, edit, create, restore, remove, duplicate
     <ScreenHeader title="레시피" backLabel="브루잉으로 돌아가기" back={close}>
       <Button variant="primary" onClick={create}>새 레시피</Button>
     </ScreenHeader>
-    <Button variant="row" className="free-brew" onClick={() => select()}>자유 추출 <Icon name="chevron" /></Button>
     <div className="recipe-list">
+      <div className="recipe-row">
+        <Button variant="row" className="recipe-row-main free-brew" aria-current={selectedId === undefined || undefined} onClick={() => select()}>
+          <span>자유 추출</span><Icon name={selectedId === undefined ? 'check' : 'chevron'} />
+        </Button>
+      </div>
       {rows.map((row) => <div className="recipe-row" key={row.id}>
-        <Button variant="row" className="recipe-row-main" onClick={() => select(row.id)}>
+        <Button variant="row" className="recipe-row-main" aria-current={row.id === selectedId || undefined} onClick={() => select(row.id)}>
           <span><strong>{row.recipe.name}</strong><small>{describeRecipe(row.recipe)}</small></span>
           <ProfilePreview guide={deriveGuide(row.recipe)} mini />
+          <Icon name={row.id === selectedId ? 'check' : 'chevron'} />
         </Button>
         <IconButton icon="more" label={`${row.recipe.name} 메뉴`} aria-haspopup="dialog"
           onClick={() => { setNotice(undefined); setMenu(row) }} />
@@ -77,15 +83,15 @@ export function Library({ rows, select, edit, create, restore, remove, duplicate
     </div>
     <p className="muted library-hint">브라우저 데이터를 지우면 레시피가 삭제될 수 있습니다. JSON으로 백업할 수 있습니다.</p>
     {!menu && notice && <p className={notice.error ? 'notice notice--error' : 'notice'} role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
-    {menu && <Sheet title={confirmingDelete ? '레시피 삭제' : menu.recipe.name}
+    {menu && <Sheet key={confirmingDelete ? 'delete' : 'menu'} title={confirmingDelete ? '레시피 삭제' : menu.recipe.name}
       description={confirmingDelete ? `‘${menu.recipe.name}’ 레시피를 이 기기에서 삭제합니다.` : undefined}
+      dismissDisabled={pending}
+      footer={confirmingDelete && <ConfirmActions label="삭제" tone="danger" pending={pending} cancel={cancelDelete} confirm={() => void run(() => remove(menu))} />}
       close={() => {
         if (confirmingDelete) cancelDelete()
         else if (!pending) setMenu(undefined)
       }}>
-      {confirmingDelete
-        ? <ConfirmActions label="삭제" tone="danger" pending={pending} cancel={cancelDelete} confirm={() => void run(() => remove(menu))} />
-        : <div className="menu-stack">
+      {!confirmingDelete && <div className="menu-stack">
           <Button variant="row" disabled={pending} onClick={() => edit(menu)}>편집</Button>
           <Button variant="row" disabled={pending} onClick={() => void run(() => duplicate(menu))}>복제</Button>
           <Button variant="row" disabled={pending} onClick={() => void run(() => shareRecipe(menu.recipe))}>공유</Button>
