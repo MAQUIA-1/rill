@@ -9,8 +9,8 @@ import { Icon } from '../../ui/components/Icon'
 import { LiveChart } from '../../ui/graph/LiveChart'
 import { FlowGauge } from '../../ui/graph/FlowGauge'
 import { measurementDisplay } from '../../ui/graph/measurement'
-import { BrewSettingsSheet } from '../settings/BrewSettingsSheet'
-import { ScaleSheet } from '../settings/ScaleSheet'
+import { BrewSettings } from '../settings/BrewSettings'
+import { ScaleConnection } from '../settings/ScaleConnection'
 import { BrewReminder } from './BrewReminder'
 
 export function BrewView({ engine, selected, showGuide, setGuide, detectPour, setDetectPour, openLibrary, connect, disconnect, supportsDot }: {
@@ -28,7 +28,7 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
   const state = useSyncExternalStore(engine.subscribe, engine.snapshot)
   const [view, setView] = useState<boolean>()
   const [reviewSec, setReviewSec] = useState<number>()
-  const [sheet, setSheet] = useState<'settings' | 'connect' | 'reset'>()
+  const [sheet, setSheet] = useState<'settings' | 'connect' | 'manage' | 'reset'>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const ready = state.stage === 'ready'
@@ -160,12 +160,15 @@ export function BrewView({ engine, selected, showGuide, setGuide, detectPour, se
     </div>
     {sheet === 'reset' && <Sheet title="새 추출" description="완료한 추출을 지우고 준비 화면으로 돌아갑니다." close={() => setSheet(undefined)}
       footer={<ConfirmActions label="새 추출" tone="danger" cancel={() => setSheet(undefined)} confirm={prepareNewBrew} />} />}
-    {sheet === 'settings' && <BrewSettingsSheet scaleLabel={scaleLabel} showGuide={showGuide} hasRecipe={!!recipe} active={active}
-      detectPour={detectPour} close={() => setSheet(undefined)} openScale={() => setSheet('connect')}
-      toggleGuide={setGuide} toggleDetectPour={setDetectPour} />}
-    {sheet === 'connect' && <ScaleSheet status={state.scale} problem={error} current={driver?.id} busy={busy}
-      supportsDot={supportsDot} active={active} close={() => setSheet(undefined)}
-      choose={(kind) => void connectionAction(() => connect(kind), true)}
-      disconnect={() => void connectionAction(disconnect, false)} />}
+    {sheet && sheet !== 'reset' && <Sheet title={sheet === 'settings' ? '설정' : sheet === 'manage' ? '저울 관리' : '저울 연결'}
+      close={() => setSheet(undefined)}
+      back={sheet === 'manage' ? { label: '설정으로 돌아가기', action: () => setSheet('settings') } : undefined}>
+      {sheet === 'settings'
+        ? <BrewSettings scaleLabel={scaleLabel} showGuide={showGuide} hasRecipe={!!recipe} active={active}
+            detectPour={detectPour} openScale={() => setSheet('manage')} toggleGuide={setGuide} toggleDetectPour={setDetectPour} />
+        : <ScaleConnection status={state.scale} problem={error} current={driver?.id} busy={busy}
+            supportsDot={supportsDot} active={active} choose={(kind) => void connectionAction(() => connect(kind), true)}
+            disconnect={() => void connectionAction(disconnect, false)} />}
+    </Sheet>}
   </section>
 }

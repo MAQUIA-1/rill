@@ -7,7 +7,7 @@ export function ConfirmActions({ label, pending = false, tone, cancel, confirm }
   cancel: () => void
   confirm: () => void
 }) {
-  return <div className="actions actions--end">
+  return <div className="confirm-actions">
     <Button data-sheet-focus="" autoFocus disabled={pending} onClick={cancel}>취소</Button>
     <Button variant="primary" tone={tone} busy={pending} onClick={confirm}>{label}</Button>
   </div>

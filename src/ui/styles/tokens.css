@@ -31,6 +31,8 @@
   --type-title: 19px;
   --type-heading: 24px;
   --weight-medium: 550;
+  --leading-tight: 1.25;
+  --leading-body: 1.5;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -53,4 +55,8 @@
   --ease-control: cubic-bezier(.2,.75,.28,1);
   --ease-sheet: cubic-bezier(.18,.78,.28,1);
   --opacity-disabled: .42;
+
+  --screen-gutter: var(--space-5);
 }
+
+@media (max-width: 350px) { :root { --screen-gutter: var(--space-4); } }

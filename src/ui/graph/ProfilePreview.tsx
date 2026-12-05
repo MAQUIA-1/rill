@@ -56,7 +56,6 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
     </g>}
     {!mini && <g aria-hidden="true" className="preview-time-axis">
       {!endNearStart && <text x={left} y={axisY}>0:00</text>}
-      {complete && <line x1={endX} x2={endX} y1={timelineY + 7} y2={timelineY + 11} className="preview-end-tick" />}
       <text className="preview-time-end" x={endX} y={axisY} textAnchor={endNearStart ? 'start' : 'end'}>
         {endTime}
       </text>

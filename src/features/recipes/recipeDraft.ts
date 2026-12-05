@@ -6,8 +6,16 @@ export type Stage = StepDraft | ReminderDraft
 export type StageField = 'waterG' | 'pourSec' | 'waitSec'
 
 export const NUMERIC_INPUT_LIMIT = 16
-export const numeric = (value: string) => /^(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(value.trim())
-  ? Number(value.trim().replace(',', '.')) : NaN
+const numericDraftPattern = /^(?:[.,]?|(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d*)?)$/i
+
+export function acceptsNumericDraft(value: string) {
+  return value.length <= NUMERIC_INPUT_LIMIT && numericDraftPattern.test(value.trim())
+}
+
+export function numeric(value: string) {
+  const trimmed = value.trim()
+  return trimmed && numericDraftPattern.test(trimmed) ? Number(trimmed.replace(',', '.')) : NaN
+}
 
 export function numberIssue(value: string, min: number, max: number, optional = false) {
   if (value.trim() === '') return optional ? '' : '값을 입력하세요.'

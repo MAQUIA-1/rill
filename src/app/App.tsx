@@ -1,5 +1,5 @@
 import { Notice } from '../ui/components/Notice'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BrewEngine, sessionActive } from '../core/brew/engine'
 import { DotDriver, verifiedDotProfile } from '../core/scale/drivers/dot'
 import { MockDriver } from '../core/scale/drivers/mock'
@@ -9,7 +9,7 @@ import { BrewView } from '../features/brew/BrewView'
 import { ImportRecipe } from '../features/recipes/ImportRecipe'
 import { Library } from '../features/recipes/Library'
 import { RecipeEditor } from '../features/recipes/RecipeEditor'
-import { bluetoothAvailable } from '../features/settings/ScaleSheet'
+import { bluetoothAvailable } from '../features/settings/ScaleConnection'
 import { UpdatePrompt } from '../pwa/UpdatePrompt'
 import { useWakeLock } from '../pwa/useWakeLock'
 import { defaultPreferences, loadLibrary, removeRecipe, savePreferences, saveRecipe, type RecipeRow } from '../storage/recipes'
@@ -28,6 +28,7 @@ export function App() {
   const [loading, setLoading] = useState(true)
   const [storageError, setStorageError] = useState('')
   const [fileImport, setFileImport] = useState<Recipe>()
+  const libraryScroll = useRef(0)
   const route = useAppRoute()
   const { hash, navigate } = route
   const stage = useSyncExternalStore(engine.subscribe, () => engine.snapshot().stage)
@@ -86,6 +87,15 @@ export function App() {
   const editing = editor ? rows.find((row) => hash === `#/recipes/${row.id}`) : undefined
   const creating = hash === '#/recipes/new'
   const importing = linkImport ?? (hash === '#/import' && fileImport ? { recipe: fileImport } : undefined)
+  const managementRoute = !active && (library || editor || importing || hash === '#/import') ? hash : undefined
+  useLayoutEffect(() => {
+    if (managementRoute !== undefined) window.scrollTo(0, managementRoute === '#/recipes' ? libraryScroll.current : 0)
+  }, [managementRoute])
+
+  function fromLibrary(destination: string) {
+    libraryScroll.current = window.scrollY
+    navigate(destination)
+  }
 
   function cancelImport() {
     setFileImport(undefined)
@@ -107,7 +117,7 @@ export function App() {
             route.go('#/recipes')
           }} />
           : <Library rows={rows} selectedId={selected ? prefs.selectedId : undefined} select={(selectedId) => { preference({ selectedId }); navigate('#/') }} close={() => navigate('#/')}
-            edit={(row) => navigate(`#/recipes/${row.id}`)} create={() => navigate('#/recipes/new')}
+            edit={(row) => fromLibrary(`#/recipes/${row.id}`)} create={() => fromLibrary('#/recipes/new')}
             restore={async () => { await persist(dailyRecipe) }}
             remove={async (row) => {
               await removeRecipe(row.id)
@@ -115,10 +125,11 @@ export function App() {
               setPrefs((current) => current.selectedId === row.id ? { ...current, selectedId: undefined } : current)
             }}
             duplicate={(row) => persist({ ...row.recipe, name: `${row.recipe.name.slice(0, 95)} 복사본` })}
-            preview={(recipe) => { setFileImport(recipe); navigate('#/import') }} />
+            preview={(recipe) => { setFileImport(recipe); fromLibrary('#/import') }} />
         : <BrewView engine={engine} selected={selected} showGuide={prefs.showGuide} setGuide={(showGuide) => preference({ showGuide })}
           detectPour={prefs.detectPour ?? true} setDetectPour={(detectPour) => preference({ detectPour })}
-          openLibrary={() => navigate('#/recipes')} connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} supportsDot={!!dot} />}
+          openLibrary={() => { libraryScroll.current = 0; navigate('#/recipes') }}
+          connect={connect} disconnect={async () => { await engine.currentDriver?.disconnect() }} supportsDot={!!dot} />}
     {route.destination && <Sheet title="레시피 편집 나가기" description="저장하지 않은 변경사항이 사라집니다." close={route.keepEditing}
       footer={<ConfirmActions label="변경사항 버리기" tone="danger" cancel={route.keepEditing} confirm={route.discardDraft} />} />}
     <UpdatePrompt engine={engine} active={active} finished={finished} editing={route.dirty} />

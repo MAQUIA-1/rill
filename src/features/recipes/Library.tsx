@@ -23,6 +23,7 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
   close: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
+  const deleteAction = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState<RecipeRow>()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [notice, setNotice] = useState<{ message: string; error?: boolean }>()
@@ -45,21 +46,22 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
     if (pending) return
     setNotice(undefined)
     setConfirmingDelete(false)
+    requestAnimationFrame(() => deleteAction.current?.focus({ preventScroll: true }))
   }
 
-  return <section aria-label="레시피 라이브러리">
-    <ScreenHeader title="레시피" backLabel="브루잉으로 돌아가기" back={close}>
+  return <section className="recipe-library" aria-label="레시피 라이브러리">
+    <ScreenHeader title="레시피" backLabel="브루잉으로 돌아가기" back={close} sticky>
       <Button variant="primary" onClick={create}>새 레시피</Button>
     </ScreenHeader>
     <ul className="menu-stack recipe-list">
       <li className="recipe-row">
         <Button variant="row" className="recipe-row-main" aria-current={selectedId === undefined || undefined} onClick={() => select()}>
-          <strong>자유 추출</strong>
+          <strong className="row-copy">자유 추출</strong>
         </Button>
       </li>
       {rows.map((row) => <li className="recipe-row" key={row.id}>
         <Button variant="row" className="recipe-row-main" aria-current={row.id === selectedId || undefined} onClick={() => select(row.id)}>
-          <span><strong>{row.recipe.name}</strong><small>{describeRecipe(row.recipe)}</small></span>
+          <span className="row-copy"><strong>{row.recipe.name}</strong><small className="row-detail">{describeRecipe(row.recipe)}</small></span>
           <ProfilePreview guide={deriveGuide(row.recipe)} mini />
         </Button>
         <IconButton icon="more" label={`${row.recipe.name} 메뉴`} aria-haspopup="dialog"
@@ -80,23 +82,28 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
         } catch (error) { setNotice({ message: error instanceof Error ? error.message : '파일을 읽을 수 없습니다.', error: true }) }
       }} />
     </div>
-    <p className="muted library-hint">브라우저 데이터를 지우면 레시피가 삭제될 수 있습니다. JSON으로 백업할 수 있습니다.</p>
+    <p className="row-detail library-hint">레시피는 이 기기에 저장됩니다. JSON으로 백업할 수 있어요.</p>
     {!menu && notice && <Notice tone={notice.error ? 'error' : 'neutral'}>{notice.message}</Notice>}
-    {menu && <Sheet key={confirmingDelete ? 'delete' : 'menu'} title={confirmingDelete ? '레시피 삭제' : menu.recipe.name}
-      description={confirmingDelete ? `‘${menu.recipe.name}’ 레시피를 이 기기에서 삭제합니다.` : undefined}
+    {menu && <Sheet title={confirmingDelete ? '레시피 삭제' : menu.recipe.name}
+      description={confirmingDelete ? `‘${menu.recipe.name}’ 레시피를 이 기기에서 삭제합니다.` : describeRecipe(menu.recipe)}
       dismissDisabled={pending}
       footer={confirmingDelete && <ConfirmActions label="삭제" tone="danger" pending={pending} cancel={cancelDelete} confirm={() => void run(() => remove(menu))} />}
       close={() => {
         if (confirmingDelete) cancelDelete()
         else if (!pending) setMenu(undefined)
       }}>
-      {!confirmingDelete && <div className="menu-stack">
+      {!confirmingDelete && <>
+        <div className="menu-stack">
           <Button variant="row" disabled={pending} onClick={() => edit(menu)}>편집</Button>
           <Button variant="row" disabled={pending} onClick={() => void run(() => duplicate(menu))}>복제</Button>
           <Button variant="row" disabled={pending} onClick={() => void run(() => shareRecipe(menu.recipe))}>공유</Button>
           <Button variant="row" disabled={pending} onClick={() => { downloadRecipe(menu.recipe); setMenu(undefined) }}>JSON 내보내기</Button>
-          <Button variant="row" tone="danger" disabled={pending} onClick={() => { setNotice(undefined); setConfirmingDelete(true) }}>삭제</Button>
-        </div>}
+        </div>
+        <div className="menu-stack menu-divider">
+          <Button ref={deleteAction} variant="row" tone="danger" disabled={pending}
+            onClick={() => { setNotice(undefined); setConfirmingDelete(true) }}>삭제</Button>
+        </div>
+      </>}
       {notice && <Notice tone="error">{notice.message}</Notice>}
     </Sheet>}
   </section>

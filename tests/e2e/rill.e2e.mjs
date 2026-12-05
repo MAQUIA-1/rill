@@ -251,7 +251,7 @@ test('a disconnected brew distinguishes the last weight from unavailable flow an
   const manage = async () => {
     await page.getByRole('button', { name: '설정', exact: true }).click()
     await page.getByRole('dialog', { name: '설정' }).getByRole('button', { name: /^저울 관리/ }).click()
-    return page.getByRole('dialog', { name: '저울 연결', exact: true })
+    return page.getByRole('dialog', { name: '저울 관리', exact: true })
   }
   const scale = await manage()
   await scale.getByRole('button', { name: '연결 해제' }).click()
@@ -423,6 +423,10 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   assert.ok(plot.timelineGap <= 3)
   assert.equal(plot.labelsInside, true)
   const dose = page.getByLabel('원두량 · g')
+  await dose.fill('15g')
+  assert.equal(await dose.inputValue(), '15')
+  await dose.fill('15,5')
+  assert.equal(await dose.inputValue(), '15,5')
   await dose.fill('')
   await page.getByRole('button', { name: '저장' }).click()
   await page.getByText('값을 입력하세요.', { exact: true }).waitFor()
@@ -455,6 +459,10 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   assert.equal(await flowToggle.getAttribute('aria-pressed'), 'true')
   const rate = profile.getByLabel('P1 유량 (g/s)')
   assert.equal(await rate.inputValue(), '5')
+  await rate.fill('4..5')
+  assert.equal(await rate.inputValue(), '5')
+  await rate.fill('-4')
+  assert.equal(await rate.inputValue(), '5')
   assert.equal(await profile.getByLabel('P2 유량 (g/s)').count(), 0)
   assert.equal(await profile.locator('.stage-no-flow').textContent(), '—')
   await lastWater.fill('100')
@@ -462,7 +470,14 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await rate.fill('0')
   await page.getByRole('button', { name: '저장', exact: true }).click()
   assert.equal(await rate.getAttribute('aria-invalid'), 'true')
-  assert.equal(await rate.evaluate((input) => input === document.activeElement), true)
+  assert.equal(await rate.evaluate((input) => {
+    const error = document.getElementById(input.getAttribute('aria-describedby') ?? '')
+    const field = input.getBoundingClientRect()
+    const header = document.querySelector('.screen-header').getBoundingClientRect()
+    return input === document.activeElement && error && error.getBoundingClientRect().width > field.width * 2 &&
+      field.top >= header.bottom && error.getBoundingClientRect().bottom <= innerHeight
+  }), true)
+  await waitText(guideEnd, '—')
   const curve = preview.locator('.profile-line')
   const previousPath = await curve.getAttribute('d')
   await rate.fill('4')
@@ -526,7 +541,7 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await reminderTime.fill('3600')
   await reminderTime.blur()
   assert.ok(await preview.evaluate((svg) =>
-    svg.querySelector('.preview-end-tick').x1.baseVal.value < svg.querySelector('.reminder-mark').x1.baseVal.value))
+    svg.querySelector('.preview-time-end').x.baseVal.getItem(0).value < svg.querySelector('.reminder-mark').x1.baseVal.value))
   assert.ok(await reminderTime.evaluate((input) => {
     const style = getComputedStyle(input)
     const ctx = document.createElement('canvas').getContext('2d')
@@ -555,7 +570,7 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   assert.equal(await removeReminder.getByRole('button', { name: '닫기' }).count(), 0)
   await removeReminder.getByRole('button', { name: '삭제', exact: true }).click()
   assert.equal(await reminderContent.count(), 1)
-  await page.getByRole('textbox', { name: '준비 메모', exact: true }).fill('분쇄도를 다시 확인')
+  await page.getByRole('textbox', { name: '메모', exact: true }).fill('분쇄도를 다시 확인')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
   await page.getByRole('button', { name: '저장' }).click()
   await page.getByRole('button', { name: '아침 레시피 메뉴' }).waitFor()
@@ -600,7 +615,9 @@ test('unsaved recipe changes survive cancelling in-app and browser navigation', 
   await page.getByRole('button', { name: '블룸 단계 삭제' }).click()
   const remove = page.getByRole('dialog', { name: '단계 삭제' })
   const confirm = await remove.getByRole('button', { name: '삭제', exact: true }).boundingBox()
+  const cancel = await remove.getByRole('button', { name: '취소', exact: true }).boundingBox()
   const scrollBody = await remove.locator('.sheet-body').boundingBox()
+  assert.ok(Math.abs(confirm.width - cancel.width) < 1 && confirm.y === cancel.y)
   assert.ok(confirm.y >= scrollBody.y + scrollBody.height)
   assert.ok(confirm.y + confirm.height <= 320)
   await remove.getByRole('button', { name: '취소', exact: true }).click()
@@ -676,7 +693,7 @@ test('upgrades saved v3 recipes to the current editor fields without losing prep
   await page.getByRole('button', { name: '편집', exact: true }).click()
   assert.equal(await page.getByLabel('물 온도 · °C').inputValue(), '94')
   assert.equal(await page.getByLabel('첫 붓기 물 (g)').inputValue(), '270')
-  assert.equal(await page.getByLabel('준비 메모').inputValue(), [
+  assert.equal(await page.getByLabel('메모').inputValue(), [
     `분쇄도: ${recipe.grind}`, `드리퍼: ${recipe.dripper}`, `필터: ${recipe.filter}`, `사용한 물: ${recipe.water}`, '', recipe.notes,
   ].join('\n'))
 })
@@ -717,7 +734,7 @@ test('updates previously installed examples and preserves a modified example', a
   }
   await page.getByRole('button', { name: `${retired.name} 메뉴`, exact: true }).click()
   await page.getByRole('button', { name: '편집', exact: true }).click()
-  assert.equal(await page.getByLabel('준비 메모').inputValue(), modified.prepNote)
+  assert.equal(await page.getByLabel('메모').inputValue(), modified.prepNote)
   assert.equal(await page.getByLabel('배수 대기 (초)').inputValue(), '55')
 })
 
@@ -760,7 +777,7 @@ test('shared Korean recipe preview, copy, JSON export/import and offline launch 
   await originalMenus.nth(1).waitFor()
   await originalMenus.first().click()
   await page.getByRole('button', { name: '편집', exact: true }).click()
-  const prepNote = page.getByRole('textbox', { name: '준비 메모', exact: true })
+  const prepNote = page.getByRole('textbox', { name: '메모', exact: true })
   assert.equal(await prepNote.inputValue(), recipe.prepNote)
   const legacyReminder = page.locator('.reminder-row').filter({ has: page.getByText('기존 자동 시각', { exact: true }) })
   assert.equal(await legacyReminder.getByLabel('리마인더 시각 (추출 시작 기준 초)').inputValue(), '48')

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { defaultStageName, deriveGuide, emptyRecipe, formatNumber, MIN_QUANTITY, RECIPE_MAX_SECONDS, RECIPE_NOTES_LIMIT, recipeSchema, REMINDER_LIMIT, REMINDER_TEXT_LIMIT, STAGE_NAME_LIMIT, STEP_LIMIT, stepIssue, type Recipe } from '../../core/recipe/recipe'
-import { Field } from '../../ui/components/Field'
+import { Field, FieldGroupErrors } from '../../ui/components/Field'
 import { Notice } from '../../ui/components/Notice'
 import { useValidationFocus } from '../../ui/components/useValidationFocus'
 import { Icon } from '../../ui/components/Icon'
@@ -10,7 +10,7 @@ import { Sheet } from '../../ui/components/Sheet'
 import { ScreenHeader } from '../../ui/components/ScreenHeader'
 import { formatTime } from '../../ui/graph/projection'
 import { RecipeProfile } from './RecipeProfile'
-import { draftProfile, numberIssue, numeric, NUMERIC_INPUT_LIMIT, stageValue, type ReminderDraft, type StageField, type StepDraft } from './recipeDraft'
+import { acceptsNumericDraft, draftProfile, numberIssue, numeric, NUMERIC_INPUT_LIMIT, stageValue, type ReminderDraft, type StageField, type StepDraft } from './recipeDraft'
 import { useStageReorder } from './useStageReorder'
 
 const maxStepWater = 2000
@@ -37,8 +37,8 @@ function flowTime(waterG: string, value: string) {
 
 function flowIssue(waterG: string, value: string) {
   if (!value.trim()) return '값을 입력하세요.'
-  if (!(numeric(value) > 0)) return '양수를 입력하세요.'
-  return flowTime(waterG, value) === undefined ? `붓기 ${MIN_QUANTITY}–${maxPourTime}초` : ''
+  if (!(numeric(value) > 0)) return '0보다 큰 값을 입력하세요.'
+  return flowTime(waterG, value) === undefined ? `붓는 시간이 ${MIN_QUANTITY}–${maxPourTime}초가 되도록 조정하세요.` : ''
 }
 
 export function RecipeEditor({ source, save, close, onDirtyChange }: {
@@ -71,21 +71,23 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
   const { guide, firstInvalidStage } = useMemo(() => {
     const validStages = stages.map((stage) => stageFields.every(({ key, min, max }) => !numberIssue(stage[key], min, max)) &&
       !stepIssue(numeric(stage.waterG), numeric(stage.pourSec)) ? stage : undefined)
+    const firstInvalidStage = validStages.indexOf(undefined)
     return {
       guide: deriveGuide({
         profile: [
-          ...validStages.filter((stage) => stage !== undefined),
+          ...stages.slice(0, firstInvalidStage < 0 ? stages.length : firstInvalidStage),
           ...reminders.filter(({ text, atSec }) => text.trim() && !numberIssue(atSec, 0, RECIPE_MAX_SECONDS)),
         ].map(stageValue),
       }),
-      firstInvalidStage: validStages.indexOf(undefined),
+      firstInvalidStage,
     }
   }, [stages, reminders])
   const ratio = !numberIssue(dose, MIN_QUANTITY, 500) && guide.totalG > 0 ? '1:' + formatNumber(guide.totalG / numeric(dose), 2) : '—'
   const focusedStage = stages.findIndex((stage) => stage.key === focusedStageKey)
   const chartStage = firstInvalidStage < 0 || focusedStage < firstInvalidStage ? focusedStage : -1
   const removalIndex = stages.findIndex((stage) => stage.key === stageToRemove)
-  const dirty = stages.some(({ key, waterG }) => flowDrafts[key] !== undefined && !!flowIssue(waterG, flowDrafts[key])) ||
+  const invalidFlow = stages.some(({ key, waterG }) => flowDrafts[key] !== undefined && !!flowIssue(waterG, flowDrafts[key]))
+  const dirty = invalidFlow ||
     name !== initial.name || dose !== String(initial.doseG) || temp !== (initial.waterTempC?.toString() ?? '') ||
     prepNote !== (initial.prepNote ?? '') || JSON.stringify(stages) !== JSON.stringify(initialDraft.steps) ||
     JSON.stringify(reminders) !== JSON.stringify(initialDraft.reminders)
@@ -100,13 +102,26 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
     setIssues((previous) => ({ ...previous, [key]: value }))
   }
 
-  function fieldProps(key: string, value: string, change: (value: string) => void, min: number, max: number, optional = false) {
+  function groupError(key: string, label: string) {
+    return { id: `${formId}-error-${key}`, label, error: issues[key] }
+  }
+
+  function numericInputProps(key: string, value: string, change: (value: string) => void, validate: (value: string) => string) {
     return {
       value, type: 'text', inputMode: 'decimal' as const,
       maxLength: NUMERIC_INPUT_LIMIT,
-      onChange: (event: React.ChangeEvent<HTMLInputElement>) => { change(event.target.value); if (issues[key]) issue(key, '') },
-      onBlur: () => issue(key, numberIssue(value, min, max, optional)),
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+        const next = event.currentTarget.value
+        if (!acceptsNumericDraft(next)) return
+        change(next)
+        if (issues[key]) issue(key, '')
+      },
+      onBlur: () => issue(key, validate(value)),
     }
+  }
+
+  function fieldProps(key: string, value: string, change: (value: string) => void, min: number, max: number, optional = false) {
+    return numericInputProps(key, value, change, (next) => numberIssue(next, min, max, optional))
   }
 
   function togglePourUnit() {
@@ -118,7 +133,6 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
 
   function updateFlow(stage: StepDraft, value: string) {
     setFlowDrafts((previous) => ({ ...previous, [stage.key]: value }))
-    issue(`${stage.key}-pourSec`, '')
     const time = flowTime(stage.waterG, value)
     if (time !== undefined) updateStep(stage.key, { pourSec: time })
   }
@@ -218,7 +232,7 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
   }
 
   return <section className="recipe-editor" aria-label="레시피 편집">
-    <ScreenHeader title={source ? '레시피 편집' : '새 레시피'} backLabel="레시피 목록으로 돌아가기" back={close} disabled={saving}>
+    <ScreenHeader title={source ? '레시피 편집' : '새 레시피'} backLabel="레시피 목록으로 돌아가기" back={close} disabled={saving} sticky>
       <Button variant="primary" type="submit" form={formId} busy={saving}>{saving ? '저장 중' : '저장'}</Button>
     </ScreenHeader>
     <form id={formId} noValidate onChange={() => { if (formError) setFormError('') }} onSubmit={(event) => void submit(event)}>
@@ -236,15 +250,15 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
           <input {...accessibility} placeholder="선택" {...fieldProps('temp', temp, setTemp, 0, 100, true)} />
         }</Field>
       </div>
-      <RecipeProfile guide={guide} ratio={ratio} complete={firstInvalidStage < 0} activeStep={chartStage}>
+      <RecipeProfile guide={guide} ratio={ratio} complete={firstInvalidStage < 0 && !invalidFlow} activeStep={chartStage}>
         <div className="stage-grid stage-head">
           <span aria-hidden="true">시작</span>
           <div className="stage-cells">
-            <span className="stage-heading" aria-hidden="true">단계</span>
+            <span aria-hidden="true">단계</span>
             {stageFields.map(({ key, label, unit }) => key === 'pourSec'
               ? <Button key={key} variant="quiet" className="stage-unit-toggle" aria-label="유량으로 편집"
                   aria-pressed={byFlow} onClick={togglePourUnit}>
-                  <span className="stage-unit-label">{byFlow ? '유량' : label}<Icon name="swap" /></span>
+                  <span>{byFlow ? '유량' : label}</span>
                   <span className="stage-unit">{byFlow ? 'g/s' : unit}</span>
                 </Button>
               : <span key={key} className="stage-metric-heading" aria-hidden="true">
@@ -258,12 +272,17 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
             const label = name || defaultStageName(index + 1)
             const actionLabel = name ? `${name} 단계` : label
             const start = firstInvalidStage < 0 || index < firstInvalidStage ? formatTime(guide.stepStarts[index], false) : '—'
+            const fields = stageFields.map((field) => ({
+              ...field,
+              feedback: groupError(`${stage.key}-${field.key}`, field.key === 'pourSec' && byFlow ? '유량' : field.label),
+            }))
             const drop = reorder.drop
             const placement = drop && drop.target === index && drop.source !== index
               ? drop.source < index ? 'after' : 'before' : undefined
             return <div className="stage-grid" key={stage.key} data-dragged={drop?.source === index || undefined} data-drop={placement}>
               <Button variant="icon" className="stage-grip" aria-label={`${actionLabel} 순서 이동`}
                 aria-describedby={`${formId}-start-${stage.key}`} aria-keyshortcuts="ArrowUp ArrowDown"
+                onFocus={() => setFocusedStageKey(stage.key)} onBlur={() => setFocusedStageKey(undefined)}
                 title="끌거나 방향키로 순서 이동" {...reorder.handleProps(stage.key, index)}>
                 <span className="stage-start" id={`${formId}-start-${stage.key}`}>
                   <span className="sr-only">시작 시각 </span>{start}
@@ -277,76 +296,78 @@ export function RecipeEditor({ source, save, close, onDirtyChange }: {
                   {(accessibility) => <input {...accessibility} value={stage.name} placeholder={defaultStageName(index + 1)}
                     maxLength={STAGE_NAME_LIMIT} onChange={(event) => updateStep(stage.key, { name: event.target.value })} />}
                 </Field>
-                {stageFields.map(({ key, min, max, label: fieldLabel, unit }) => {
+                {fields.map(({ key, min, max, label: fieldLabel, unit, feedback }) => {
                   const fieldKey = `${stage.key}-${key}`
                   if (key === 'pourSec' && byFlow) {
                     if (!canEditFlow(stage.waterG)) return <span key={key} className="stage-no-flow" aria-hidden="true">—</span>
                     const draft = flowDrafts[stage.key]
-                    return <Field key={key} label={`${label} 유량 (g/s)`} hiddenLabel error={issues[fieldKey]}>
-                      {(accessibility) => <input {...accessibility} inputMode="decimal" maxLength={NUMERIC_INPUT_LIMIT}
-                        value={draft ?? flowValue(stage)} onChange={(event) => updateFlow(stage, event.target.value)}
-                        onBlur={() => { if (draft !== undefined) issue(fieldKey, flowIssue(stage.waterG, draft)) }} />}
+                    return <Field key={key} label={`${label} 유량 (g/s)`} hiddenLabel error={feedback.error} errorId={feedback.id}>
+                      {(accessibility) => <input {...accessibility} {...numericInputProps(fieldKey, draft ?? flowValue(stage),
+                        (value) => updateFlow(stage, value), (value) => draft === undefined ? '' : flowIssue(stage.waterG, value))} />}
                     </Field>
                   }
-                  return <Field key={key} label={`${label} ${fieldLabel} (${unit})`} hiddenLabel error={issues[fieldKey]}>
+                  return <Field key={key} label={`${label} ${fieldLabel} (${unit})`} hiddenLabel error={feedback.error} errorId={feedback.id}>
                     {(accessibility) => <input {...accessibility} {...fieldProps(fieldKey, stage[key], (value) => {
                       if (key === 'waterG') updateWater(stage, value)
                       else updateStep(stage.key, { [key]: value })
                     }, min, max)} />}
                   </Field>
                 })}
+                <FieldGroupErrors fields={fields.map(({ feedback }) => feedback)} />
               </div>
-              <IconButton icon="trash" className="stage-remove" tone="danger" label={`${actionLabel} 삭제`} title="단계 삭제"
+              <IconButton icon="close" tone="danger" label={`${actionLabel} 삭제`} title="단계 삭제"
                 disabled={stages.length <= 1} aria-haspopup="dialog" onClick={() => setStageToRemove(stage.key)} />
             </div>
           })}
         </div>
-        <div className="actions">
-          <Button disabled={stages.length >= STEP_LIMIT} onClick={addStep}>+ 단계</Button>
-        </div>
+        <Button variant="quiet" className="editor-list-add" disabled={stages.length >= STEP_LIMIT} onClick={addStep}>+ 단계</Button>
       </RecipeProfile>
       <section className="screen-section editor-reminders" aria-labelledby={`${formId}-reminders`}>
         <header>
-          <div>
-            <h2 id={`${formId}-reminders`}>리마인더</h2>
-            {!!reminders.length && <span className="reminder-caption">추출 시작 기준</span>}
-          </div>
-          <Button disabled={reminders.length >= REMINDER_LIMIT} aria-label="리마인더 추가" onClick={addReminder}>+ 추가</Button>
+          <h2 id={`${formId}-reminders`}>리마인더</h2>
+          {!!reminders.length && <span className="reminder-caption">추출 시작 기준</span>}
         </header>
         {!!reminders.length && <div className="reminder-list">
-          {reminders.map((reminder, index) => <div className="reminder-row" key={reminder.key}>
-            <div className="reminder-fields field-group" role="group" aria-label={`리마인더 ${index + 1}`}>
-              <Field className="reminder-text" label="리마인더 내용" hiddenLabel error={issues[`${reminder.key}-text`]}>
-                {(accessibility) => <>
-                  <textarea {...accessibility} rows={1} value={reminder.text} maxLength={REMINDER_TEXT_LIMIT} placeholder="내용"
-                    ref={(element) => {
-                      if (element && newReminder.current === reminder.key) {
-                        newReminder.current = undefined
-                        element.focus()
-                      }
-                    }}
-                    onChange={(event) => {
-                      updateReminder(reminder.key, { text: event.target.value })
-                      issue(`${reminder.key}-text`, '')
-                    }} />
-                  <span className="reminder-text-preview" aria-hidden="true">{reminder.text}</span>
-                </>}
-              </Field>
-              <Field className="reminder-time" label="리마인더 시각 (추출 시작 기준 초)" hiddenLabel error={issues[`${reminder.key}-atSec`]}>
-                {(accessibility) => <span className="field-with-unit">
-                  <input {...accessibility} placeholder="시각" {...fieldProps(`${reminder.key}-atSec`, reminder.atSec, (atSec) => {
-                    updateReminder(reminder.key, { atSec })
-                  }, 0, RECIPE_MAX_SECONDS)} />
-                  <span className="field-unit" aria-hidden="true">초</span>
-                </span>}
-              </Field>
+          {reminders.map((reminder, index) => {
+            const textError = groupError(`${reminder.key}-text`, '내용')
+            const timeError = groupError(`${reminder.key}-atSec`, '시각')
+            return <div className="reminder-row" key={reminder.key}>
+              <div className="reminder-fields field-group" role="group" aria-label={`리마인더 ${index + 1}`}>
+                <Field className="reminder-text" label="리마인더 내용" hiddenLabel error={textError.error} errorId={textError.id}>
+                  {(accessibility) => <>
+                    <textarea {...accessibility} rows={1} value={reminder.text} maxLength={REMINDER_TEXT_LIMIT} placeholder="내용"
+                      ref={(element) => {
+                        if (element && newReminder.current === reminder.key) {
+                          newReminder.current = undefined
+                          element.focus()
+                        }
+                      }}
+                      onChange={(event) => {
+                        updateReminder(reminder.key, { text: event.target.value })
+                        issue(`${reminder.key}-text`, '')
+                      }} />
+                    <span className="reminder-text-preview" aria-hidden="true">{reminder.text}</span>
+                  </>}
+                </Field>
+                <Field className="reminder-time" label="리마인더 시각 (추출 시작 기준 초)" hiddenLabel error={timeError.error} errorId={timeError.id}>
+                  {(accessibility) => <span className="field-with-unit">
+                    <input {...accessibility} placeholder="시각" {...fieldProps(`${reminder.key}-atSec`, reminder.atSec, (atSec) => {
+                      updateReminder(reminder.key, { atSec })
+                    }, 0, RECIPE_MAX_SECONDS)} />
+                    <span className="field-unit" aria-hidden="true">초</span>
+                  </span>}
+                </Field>
+                <FieldGroupErrors fields={[textError, timeError]} />
+              </div>
+              <IconButton icon="close" tone="danger" label={`리마인더 ${index + 1} 삭제`} title="리마인더 삭제" aria-haspopup="dialog"
+                onClick={() => setReminderToRemove(reminder)} />
             </div>
-            <IconButton icon="trash" tone="danger" label={`리마인더 ${index + 1} 삭제`} title="리마인더 삭제" aria-haspopup="dialog"
-              onClick={() => setReminderToRemove(reminder)} />
-          </div>)}
+          })}
         </div>}
+        <Button variant="quiet" className="editor-list-add" disabled={reminders.length >= REMINDER_LIMIT}
+          aria-label="리마인더 추가" onClick={addReminder}>+ 리마인더</Button>
       </section>
-      <Field className="screen-section editor-prep-note" label="준비 메모">{(accessibility) =>
+      <Field className="screen-section editor-prep-note" label="메모">{(accessibility) =>
         <textarea {...accessibility} value={prepNote} maxLength={RECIPE_NOTES_LIMIT} rows={3} placeholder="예: C40 22클릭 · V60 · 아바카"
           onChange={(event) => setPrepNote(event.target.value)} />
       }</Field>

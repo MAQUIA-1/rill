@@ -37,7 +37,6 @@
 .preview-point { fill: var(--accent); }
 .preview-time-axis { font-variant-numeric: tabular-nums; }
 .profile-preview .preview-time-axis text { font-size: 12.5px; }
-.preview-end-tick { stroke: var(--border-control); stroke-width: 1; }
 .profile-preview .preview-time-end { fill: var(--text-primary); }
 .mini-profile { width: clamp(58px, 23vw, 105px); flex: none; }
 .mini-line { stroke-width: 1.8; }

@@ -1,8 +1,8 @@
-import type { ComponentPropsWithoutRef } from 'react'
+import type { ComponentPropsWithRef } from 'react'
 import { Icon } from './Icon'
 
 type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'icon' | 'row'
-type ButtonProps = ComponentPropsWithoutRef<'button'> & {
+type ButtonProps = ComponentPropsWithRef<'button'> & {
   variant?: ButtonVariant
   tone?: 'danger'
   busy?: boolean
@@ -14,7 +14,7 @@ export function Button({ variant = 'secondary', tone, busy = false, disabled, ty
 }
 
 export function IconButton({ icon, label, title = label, ...props }: Omit<ButtonProps, 'variant' | 'children' | 'aria-label'> & {
-  icon: ComponentPropsWithoutRef<typeof Icon>['name']
+  icon: Parameters<typeof Icon>[0]['name']
   label: string
 }) {
   return <Button {...props} variant="icon" aria-label={label} title={title}><Icon name={icon} /></Button>

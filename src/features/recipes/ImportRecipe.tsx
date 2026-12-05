@@ -25,14 +25,14 @@ export function ImportRecipe({ recipe, problem, cancel, save }: {
   }
 
   return <section className="recipe-import" aria-label="레시피 가져오기">
-    <ScreenHeader title="레시피 가져오기" backLabel="가져오기 취소" back={cancel} disabled={pending}>
+    <ScreenHeader title="레시피 가져오기" backLabel="가져오기 취소" back={cancel} disabled={pending} sticky>
       {recipe && <Button variant="primary" busy={pending} onClick={() => void saveCopy()}>{pending ? '저장 중' : '복사본 저장'}</Button>}
     </ScreenHeader>
     {problem && <Notice tone="error">{problem}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
     {recipe && guide && <>
       <h2 className="import-name">{recipe.name}</h2>
-      <p className="muted">{describeRecipe(recipe)}</p>
+      <p className="row-detail">{describeRecipe(recipe)}</p>
       <RecipeProfile guide={guide} />
       {!!guide.reminders.length && <section className="screen-section">
         <h2>리마인더</h2>
@@ -41,7 +41,7 @@ export function ImportRecipe({ recipe, problem, cancel, save }: {
         </ul>
       </section>}
       {recipe.prepNote && <section className="screen-section">
-        <h2>준비 메모</h2>
+        <h2>메모</h2>
         <p className="import-note">{recipe.prepNote}</p>
       </section>}
     </>}
