@@ -42,7 +42,7 @@ after(async () => {
 })
 
 async function context(t, options = {}) {
-  const ctx = await browser.newContext({ ...mobile, ...options })
+  const ctx = await browser.newContext({ ...mobile, locale: 'en-US', ...options })
   t.after(() => ctx.close())
   return ctx
 }
@@ -52,6 +52,35 @@ async function openBrew(page) {
   assert.equal(await page.locator('html').getAttribute('lang'), 'en')
   await page.getByRole('button', { name: 'Select recipe · Daily brew' }).waitFor()
 }
+
+test('uses Korean for ko-KR browsers and keeps shared recipe data unchanged', async (t) => {
+  const ctx = await context(t, { locale: 'ko-KR' })
+  const page = await ctx.newPage()
+  await page.goto(base)
+  await page.getByRole('button', { name: '레시피 선택 · 데일리 브루' }).waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ko')
+  await page.getByRole('button', { name: '설정', exact: true }).click()
+  await page.getByRole('checkbox', { name: '붓기 감지로 시작' }).waitFor()
+
+  const recipe = { version: 4, name: 'Guest recipe', doseG: 15, prepNote: 'Keep this note', profile: [
+    { type: 'step', name: 'Pour A', waterG: 60, pourSec: 12, waitSec: 10 },
+  ] }
+  await page.goto(base + recipeFragment(recipe))
+  await page.getByRole('heading', { name: recipe.name, exact: true }).waitFor()
+  await page.getByText(recipe.prepNote, { exact: true }).waitFor()
+  await page.getByRole('button', { name: '복사본 저장', exact: true }).click()
+  await page.getByRole('button', { name: 'Guest recipe 메뉴', exact: true }).waitFor()
+
+  await page.goto(base + 'dot-spike.html')
+  await page.getByRole('button', { name: '배터리 확인', exact: true }).waitFor()
+  assert.equal(await page.title(), 'rill · TIMEMORE 진단')
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ko')
+})
+
+test('uses English for unsupported browser languages', async (t) => {
+  const ctx = await context(t, { locale: 'fr-FR' })
+  await openBrew(await ctx.newPage())
+})
 
 test('recovers from picker cancellation and requires disconnecting before switching scales', async (t) => {
   const ctx = await context(t)

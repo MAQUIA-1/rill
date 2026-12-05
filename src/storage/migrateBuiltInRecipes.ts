@@ -1,5 +1,5 @@
 import { recipeSchema, type Recipe } from '../core/recipe/recipe'
-import { text } from '../i18n'
+import { en as text } from '../i18n/en'
 
 // Snapshots for the v3 database upgrade. Later changes to the bundled recipes must not affect matching.
 const snapshots = [

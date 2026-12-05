@@ -1,9 +1,11 @@
 import { text } from '../../i18n'
+import { localizeDocument } from '../../i18n/document'
 import { WebBluetoothTransport } from '../../core/scale/transport/webBluetooth'
 import { isSupportedTimemoreModel, timemoreGatt, timemoreInformation } from '../../core/scale/protocols/timemore/device'
 import { encodeFrame, FrameStream, measurement, type CrcMode } from '../../core/scale/protocols/timemore/codec'
 import { iconPaths } from '../../ui/components/iconPaths'
 
+localizeDocument()
 document.querySelector('[data-back-icon]')?.setAttribute('d', iconPaths.back)
 const status = document.querySelector<HTMLElement>('#status')!
 const log = document.querySelector<HTMLElement>('#log')!

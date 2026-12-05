@@ -4,37 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="__RILL_CANVAS__">
-  <title>%text.diagnosticPageTitle%</title>
+  <title data-i18n="diagnosticPageTitle">%text.diagnosticPageTitle%</title>
   <link rel="stylesheet" href="/src/app/styles.css">
 </head>
 <body>
   <main class="app-shell diagnostic">
     <header class="screen-header">
       <div class="header-title">
-        <a href="./" class="button button--icon" aria-label="%text.backToBrew%">
+        <a href="./" class="button button--icon" aria-label="%text.backToBrew%" data-i18n="backToBrew" data-i18n-attribute="aria-label">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path data-back-icon /></svg>
         </a>
-        <h1>%text.diagnosticTitle%</h1>
+        <h1 data-i18n="diagnosticTitle">%text.diagnosticTitle%</h1>
       </div>
     </header>
-    <p class="muted">%text.diagnosticIntro%</p>
+    <p class="muted" data-i18n="diagnosticIntro">%text.diagnosticIntro%</p>
     <div class="actions">
-      <button id="connect" class="button button--primary">%text.connect%</button>
-      <button id="disconnect" class="button button--quiet">%text.disconnectScale%</button>
+      <button id="connect" class="button button--primary" data-i18n="connect">%text.connect%</button>
+      <button id="disconnect" class="button button--quiet" data-i18n="disconnectScale">%text.disconnectScale%</button>
     </div>
     <p id="status" class="notice" role="status"></p>
-    <label class="field"><span>%text.diagnosticCrc%</span>
-      <select id="crc"><option value="reflected">%text.crcReflected%</option><option value="msb">%text.crcMsb%</option><option value="reserved-zero">%text.crcZero%</option></select>
+    <label class="field"><span data-i18n="diagnosticCrc">%text.diagnosticCrc%</span>
+      <select id="crc"><option value="reflected" data-i18n="crcReflected">%text.crcReflected%</option><option value="msb" data-i18n="crcMsb">%text.crcMsb%</option><option value="reserved-zero" data-i18n="crcZero">%text.crcZero%</option></select>
     </label>
     <div class="actions">
-      <button data-cmd="6" class="button button--secondary">%text.readUnit%</button>
-      <button data-cmd="5" class="button button--secondary">%text.readBattery%</button>
-      <button data-cmd="13" class="button button--secondary">%text.requestTare%</button>
+      <button data-cmd="6" class="button button--secondary" data-i18n="readUnit">%text.readUnit%</button>
+      <button data-cmd="5" class="button button--secondary" data-i18n="readBattery">%text.readBattery%</button>
+      <button data-cmd="13" class="button button--secondary" data-i18n="requestTare">%text.requestTare%</button>
     </div>
-    <label class="field"><span>%text.diagnosticNote%</span><input id="note" placeholder="%text.diagnosticNoteExample%"></label>
+    <label class="field"><span data-i18n="diagnosticNote">%text.diagnosticNote%</span><input id="note" placeholder="%text.diagnosticNoteExample%" data-i18n="diagnosticNoteExample" data-i18n-attribute="placeholder"></label>
     <div class="actions">
-      <button id="mark" class="button button--secondary">%text.addNote%</button>
-      <button id="download" class="button button--primary">%text.saveCapture%</button>
+      <button id="mark" class="button button--secondary" data-i18n="addNote">%text.addNote%</button>
+      <button id="download" class="button button--primary" data-i18n="saveCapture">%text.saveCapture%</button>
     </div>
     <pre id="log" class="diagnostic-log"></pre>
   </main>

@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { locale, text } from './src/i18n'
+import { en as text } from './src/i18n/en'
+
+const locale = 'en'
 
 const tokens = readFileSync(new URL('./src/ui/styles/tokens.css', import.meta.url), 'utf8')
 const canvas = tokens.match(/^\s*--canvas:\s*(#[\da-f]{6})\s*;/im)?.[1]
