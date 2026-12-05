@@ -58,10 +58,10 @@ export function ProfilePreview({ guide, mini = false, complete = true, activeSte
     {!mini && guide.phases.map((phase, index) => <rect key={index} x={x(phase.start)} y={timelineY} height="5" rx="2.5"
       width={Math.max(0, x(phase.end) - x(phase.start) - 2.5)} className={phase.flowGps > 0 ? 'phase phase-pour' : 'phase'}
       data-active={phase.start >= activeStart && phase.start < activeEnd || undefined} />)}
-    {!mini && guide.reminders.map(({ sec, text }, index) => <line key={index}
+    {!mini && guide.reminders.map(({ sec, text }, index) => <rect key={index}
       {...reminderMarker(x(sec), timelineY + 2.5, activeReminder === index)}>
       <title>{text}</title>
-    </line>)}
+    </rect>)}
     {!mini && guide.pours.map((point, i) => {
       const px = x(point.sec)
       const py = y(point.weightG)

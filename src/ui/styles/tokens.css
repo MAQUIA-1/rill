@@ -19,7 +19,7 @@
   --guide: #687E77;
   --track: #354840;
   --phase-pour: #456059;
-  --phase-active: #668279;
+  --phase-active: color-mix(in srgb, var(--accent) 60%, var(--phase-pour));
 
   --font: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --type-caption: 11px;

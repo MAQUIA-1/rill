@@ -26,16 +26,13 @@
 .playhead { stroke: var(--accent); stroke-opacity: .36; stroke-width: 1; }
 .phase { fill: var(--grid); transition: fill var(--duration-control) var(--ease-control); }
 .phase-pour { fill: var(--phase-pour); }
-.phase-active { fill: color-mix(in srgb, var(--accent) 60%, var(--phase-pour)); }
-.reminder-mark { stroke: var(--text-secondary); stroke-width: 2.8; stroke-linecap: round; }
-.reminder-mark[data-active="true"] { stroke: var(--accent); }
+.reminder-mark { fill: var(--text-secondary); }
+.phase-active, .phase[data-active="true"], .reminder-mark[data-active="true"] { fill: var(--phase-active); }
 .profile-preview { width: 100%; margin-block: var(--space-4) var(--space-2); }
 .profile-preview .profile-line { stroke-width: 2.5; }
 .profile-preview text { font-size: 12px; }
 .preview-step-range { fill: var(--selection); }
 .preview-step-divider { stroke: var(--border-control); stroke-width: 1; stroke-dasharray: 2 4; }
-.profile-preview .phase[data-active] { fill: var(--border-control); }
-.profile-preview .phase-pour[data-active] { fill: var(--phase-active); }
 .preview-point { fill: var(--accent); }
 .preview-time-axis { font-variant-numeric: tabular-nums; }
 .profile-preview .preview-time-axis text { font-size: 12.5px; }

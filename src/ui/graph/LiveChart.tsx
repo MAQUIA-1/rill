@@ -170,7 +170,7 @@ export const LiveChart = memo(function LiveChart({ engine, guide, showGuide, ove
         const px = x(sec)
         if (px < plot.left || px > right) return []
         const { className, ...marker } = reminderMarker(px, timelineCenter, sec === activeReminder)
-        return [{ tag: 'line', props: { ...marker, class: className } }]
+        return [{ tag: 'rect', props: { ...marker, class: className } }]
       }))
       set(line, { d: samplePath(engine.samples, view, elapsed, y, x) })
       const reviewing = review?.sec !== undefined

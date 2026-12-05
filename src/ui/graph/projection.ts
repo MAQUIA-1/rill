@@ -8,7 +8,7 @@ export const LIVE_SECONDS = 53
 export type View = { leftSec: number; span: number }
 
 export function reminderMarker(x: number, centerY: number, active: boolean) {
-  return { x1: x, x2: x, y1: centerY - 4, y2: centerY + 4, className: 'reminder-mark', 'data-active': String(active) }
+  return { x: x - 1.75, y: centerY - 6.5, width: 3.5, height: 13, rx: 1.75, className: 'reminder-mark', 'data-active': String(active) }
 }
 
 export function viewport(elapsed: number, end: number, overview: number, focusSec = elapsed): View {

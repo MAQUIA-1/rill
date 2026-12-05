@@ -680,12 +680,11 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   const activeReminder = preview.locator('.reminder-mark[data-active="true"]')
   await activeReminder.waitFor({ state: 'attached' })
   assert.equal(await activeReminder.locator('title').textContent(), reminderText)
-  const markerBounds = async () => preview.locator('.reminder-mark').evaluate((line) => [line.getAttribute('y1'), line.getAttribute('y2')])
-  const markerShape = (marker) => marker.evaluate((line) => {
-    const style = getComputedStyle(line)
-    return [line.y2.baseVal.value - line.y1.baseVal.value, style.strokeWidth, style.strokeLinecap]
-  })
+  const markerBounds = () => preview.locator('.reminder-mark').evaluate((bar) => [bar.getAttribute('y'), bar.getAttribute('height')])
+  const markerShape = (marker) => marker.evaluate((bar) => ['width', 'height', 'rx'].map((attr) => bar.getAttribute(attr)))
+  const markerFill = (marker) => marker.evaluate((bar) => getComputedStyle(bar).fill)
   const editorMarkerShape = await markerShape(activeReminder)
+  const editorActiveFill = await markerFill(activeReminder)
   const focusedMarkerBounds = await markerBounds()
   await reminderContent.focus()
   assert.equal(await activeReminder.count(), 1)
@@ -694,7 +693,7 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   assert.equal(await activeReminder.count(), 0)
   assert.deepEqual(await markerBounds(), focusedMarkerBounds)
   assert.ok(await preview.evaluate((svg) =>
-    svg.querySelector('.preview-time-end').x.baseVal.getItem(0).value < svg.querySelector('.reminder-mark').x1.baseVal.value))
+    svg.querySelector('.preview-time-end').x.baseVal.getItem(0).value < svg.querySelector('.reminder-mark').x.baseVal.value))
   assert.ok(await reminderTime.evaluate((input) => {
     const style = getComputedStyle(input)
     const ctx = document.createElement('canvas').getContext('2d')
@@ -737,6 +736,7 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   await page.getByRole('button', { name: 'Back to recipes' }).click()
   await page.getByRole('button', { name: /아침 레시피.*20 g/ }).click()
   await page.getByRole('button', { name: 'Select recipe · 아침 레시피' }).waitFor()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
   await connectMockForManualStart(page)
   await page.getByRole('button', { name: 'Start brew' }).click()
@@ -753,6 +753,8 @@ test('library and editor validate, derive, reorder and persist at 320px and in l
   assert.equal(await page.locator('.brew-meta').getByText(reminderText).count(), 0)
   await highlightedMarker.waitFor({ state: 'attached' })
   assert.deepEqual(await markerShape(highlightedMarker), editorMarkerShape)
+  assert.equal(await markerFill(highlightedMarker), editorActiveFill)
+  assert.equal(await markerFill(page.locator('[data-timeline] .phase-active')), editorActiveFill)
   await page.clock.fastForward(10000)
   await waitText(status, 'Brewing')
   await highlightedMarker.waitFor({ state: 'detached' })
