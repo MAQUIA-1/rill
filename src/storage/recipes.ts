@@ -1,10 +1,11 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { z } from 'zod'
 import { dailyRecipe, RECIPE_VERSION, recipeSchema, type Recipe } from '../core/recipe/recipe'
+import { starterRecipes } from '../core/recipe/starterRecipes'
 
 export type RecipeRow = { id: string; createdAt: number; updatedAt: number; recipe: Recipe }
 type StoredRecipeRow = Omit<RecipeRow, 'recipe'> & { recipe: unknown }
-export type Preferences = { id: 'app'; selectedId?: string; showGuide: boolean; detectPour?: boolean }
+export type Preferences = { id: 'app'; selectedId?: string; showGuide: boolean; detectPour?: boolean; starterRecipesAdded?: true }
 
 const previousRecipe = z.object({
   version: z.literal(3), name: z.string(), doseG: z.number(), temperatureC: z.number().optional(), stages: z.array(z.unknown()),
@@ -40,11 +41,21 @@ export const defaultPreferences: Preferences = { id: 'app', showGuide: true }
 export async function loadLibrary() {
   return db.transaction('rw', db.recipes, db.preferences, async () => {
     let preferences = await db.preferences.get('app')
-    if (!preferences) {
+    if (!preferences?.starterRecipesAdded) {
       const entries = await db.recipes.toArray()
-      const selected = entries[0] ?? await saveRecipe(dailyRecipe)
-      preferences = { ...defaultPreferences, selectedId: selected.id }
-      await db.preferences.add(preferences)
+      // Respect an existing empty library, including one whose starter recipes were deleted.
+      if (!preferences || entries.length) {
+        const names = new Set(entries.map(({ recipe }) => recipeSchema.parse(recipe).name))
+        for (const recipe of starterRecipes) {
+          if (!names.has(recipe.name)) await saveRecipe(recipe)
+        }
+      }
+      if (!preferences) {
+        const selected = entries[0] ?? await saveRecipe(dailyRecipe)
+        preferences = { ...defaultPreferences, selectedId: selected.id }
+      }
+      preferences = { ...preferences, starterRecipesAdded: true }
+      await db.preferences.put(preferences)
     }
     const stored = await db.recipes.orderBy('updatedAt').reverse().toArray()
     const rows = stored.map((row) => ({ ...row, recipe: recipeSchema.parse(row.recipe) }))

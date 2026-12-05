@@ -51,21 +51,21 @@ export function Library({ rows, selectedId, select, edit, create, restore, remov
     <ScreenHeader title="레시피" backLabel="브루잉으로 돌아가기" back={close}>
       <Button variant="primary" onClick={create}>새 레시피</Button>
     </ScreenHeader>
-    <div className="recipe-list">
-      <div className="recipe-row">
+    <ul className="menu-stack recipe-list">
+      <li className="recipe-row">
         <Button variant="row" className="recipe-row-main" aria-current={selectedId === undefined || undefined} onClick={() => select()}>
           <strong>자유 추출</strong>
         </Button>
-      </div>
-      {rows.map((row) => <div className="recipe-row" key={row.id}>
+      </li>
+      {rows.map((row) => <li className="recipe-row" key={row.id}>
         <Button variant="row" className="recipe-row-main" aria-current={row.id === selectedId || undefined} onClick={() => select(row.id)}>
           <span><strong>{row.recipe.name}</strong><small>{describeRecipe(row.recipe)}</small></span>
           <ProfilePreview guide={deriveGuide(row.recipe)} mini />
         </Button>
         <IconButton icon="more" label={`${row.recipe.name} 메뉴`} aria-haspopup="dialog"
           onClick={() => { setNotice(undefined); setMenu(row) }} />
-      </div>)}
-    </div>
+      </li>)}
+    </ul>
     <div className="actions library-footer">
       <Button onClick={() => input.current?.click()}>JSON 가져오기</Button>
       {!rows.length && <Button variant="quiet" disabled={pending} onClick={() => void run(restore)}>기본 레시피 추가</Button>}

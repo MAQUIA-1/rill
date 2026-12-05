@@ -552,6 +552,8 @@ test('recipe deletion uses an in-app confirmation and supports Escape', async (t
   const page = await ctx.newPage()
   await openBrew(page)
   await library(page)
+  const starterNames = ['한 잔 · 1푸어', '균등 3푸어', '두 잔 · 3푸어']
+  for (const name of starterNames) await page.getByRole('button', { name: `${name} 메뉴`, exact: true }).waitFor()
   const menuButton = page.getByRole('button', { name: 'Daily brew 메뉴' })
   await menuButton.click()
   const menu = page.getByRole('dialog', { name: 'Daily brew', exact: true })
@@ -562,7 +564,17 @@ test('recipe deletion uses an in-app confirmation and supports Escape', async (t
   await page.keyboard.press('Escape')
   await menu.getByRole('button', { name: '삭제', exact: true }).click()
   await confirmation.getByRole('button', { name: '삭제', exact: true }).click()
+  await menuButton.waitFor({ state: 'detached' })
+  await page.reload()
+  for (const name of starterNames) {
+    await page.getByRole('button', { name: `${name} 메뉴`, exact: true }).click()
+    await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: '삭제', exact: true }).click()
+    await confirmation.getByRole('button', { name: '삭제', exact: true }).click()
+  }
   await page.getByRole('button', { name: '기본 레시피 추가' }).waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: '기본 레시피 추가' }).waitFor()
+  assert.equal(await page.locator('.recipe-row').count(), 1)
   assert.equal(await menuButton.count(), 0)
 })
 
@@ -598,6 +610,8 @@ test('upgrades saved v3 recipes to the current editor fields without losing prep
   await page.goto(base)
   await page.getByRole('button', { name: `레시피 선택 · ${recipe.name}` }).waitFor()
   await library(page)
+  await page.getByRole('button', { name: '한 잔 · 1푸어 메뉴', exact: true }).waitFor()
+  assert.equal(await page.locator('.recipe-row').count(), 5)
   await page.getByRole('button', { name: `${recipe.name} 메뉴` }).click()
   await page.getByRole('button', { name: '편집', exact: true }).click()
   assert.equal(await page.getByLabel('물 온도 · °C').inputValue(), '94')

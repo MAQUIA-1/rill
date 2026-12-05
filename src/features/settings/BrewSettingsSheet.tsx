@@ -15,13 +15,15 @@ export function BrewSettingsSheet({ scaleLabel, showGuide, hasRecipe, active, de
   close: () => void
 }) {
   return <Sheet title="설정" close={close}>
-    {scaleLabel && <Button variant="row" className="detail-row" aria-haspopup="dialog" onClick={openScale}>
-      <span>저울 관리<small>{scaleLabel}</small></span>
-      <Icon name="chevron" />
-    </Button>}
-    <div className="settings-toggles">
-      <Toggle label="붓기 감지로 시작" checked={detectPour} disabled={active} change={toggleDetectPour} />
-      {hasRecipe && <Toggle label="레시피 가이드" checked={showGuide} change={toggleGuide} />}
-    </div>
+    <ul className="menu-stack settings-list">
+      {scaleLabel && <li>
+        <Button variant="row" className="detail-row" aria-haspopup="dialog" onClick={openScale}>
+          <span>저울 관리<small>{scaleLabel}</small></span>
+          <Icon name="chevron" />
+        </Button>
+      </li>}
+      <li><Toggle label="붓기 감지로 시작" checked={detectPour} disabled={active} change={toggleDetectPour} /></li>
+      {hasRecipe && <li><Toggle label="레시피 가이드" checked={showGuide} change={toggleGuide} /></li>}
+    </ul>
   </Sheet>
 }
