@@ -12,6 +12,18 @@ rill is a chart-based pour-over brewing app for Bluetooth scales. A clean interf
 [![GitHub Pages deployment status](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+## Brewing demo
+
+[Watch the mock-scale demo (MP4)](docs/media/brewing-demo.mp4)
+
+<p>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/brewing.png">
+    <img src="docs/media/brewing-preview.gif" alt="Live weight chart and flow gauge during a pour with the mock scale" width="280">
+  </picture>
+  <img src="docs/media/recipe-editor.png" alt="Daily brew recipe editor with a brew profile and flow targets for each pour" width="280">
+</p>
+
 ## Features
 
 - **Live chart** — Track weight, flow rate, and elapsed time as you brew.

@@ -12,6 +12,18 @@ rill은 블루투스 저울과 연동되는 그래프 기반의 핸드드립 앱
 [![GitHub Pages 배포 상태](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/MAQUIA-1/rill/actions/workflows/pages.yml)
 [![MIT 라이선스](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+## 브루잉 데모
+
+[모의 저울 브루잉 데모 보기 (MP4)](docs/media/brewing-demo.mp4)
+
+<p>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/brewing.png">
+    <img src="docs/media/brewing-preview.gif" alt="모의 저울로 추출하는 동안 움직이는 실시간 무게 그래프와 유량 게이지" width="280">
+  </picture>
+  <img src="docs/media/recipe-editor.png" alt="데일리 브루의 추출 프로필과 단계별 목표 유량을 보여 주는 레시피 편집 화면" width="280">
+</p>
+
 ## 주요 기능
 
 - **실시간 그래프** — 추출 중 무게, 유량, 경과 시간을 확인합니다.
