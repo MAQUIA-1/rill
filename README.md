@@ -1,10 +1,10 @@
-# Rill
+# rill
 
 **English** · [한국어](README.ko.md)
 
-Rill is a mobile web app for pour-over coffee. It plots live weight and flow rate alongside a recipe guide.
+rill is a mobile web app for pour-over coffee. It plots live weight and flow rate alongside a recipe guide.
 
-**[Try Rill on GitHub Pages](https://maquia-1.github.io/rill/)**
+**[Try rill on GitHub Pages](https://maquia-1.github.io/rill/)**
 
 ## Features
 

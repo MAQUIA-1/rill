@@ -422,6 +422,37 @@ test('brewing controls follow the viewport and the plot takes the remaining heig
   await page.getByRole('dialog', { name: 'Connect scale', exact: true }).waitFor()
 })
 
+test('installed layout stays within the viewport when the dynamic height grows after reload', async (t) => {
+  const ctx = await context(t, { viewport: { width: 390, height: 720 }, serviceWorkers: 'block' })
+  let reloaded = false
+  await ctx.route('**/*.css', async (route) => {
+    const response = await route.fetch()
+    // Model the standalone media match and the incorrect dvh value on Android after a reload.
+    const css = (await response.text()).replace(/@media\s*\(\s*display-mode:\s*standalone\s*\)/g, '@media all')
+    const body = reloaded ? css.replace(/min-height:\s*100dvh\b/g, 'min-height:calc(100svh + 48px)') : css
+    await route.fulfill({ response, body })
+  })
+  const page = await ctx.newPage()
+  await openBrew(page)
+  const layout = () => page.evaluate(() => ({
+    height: document.scrollingElement.scrollHeight,
+    controlsBottom: document.querySelector('.brew-actions').getBoundingClientRect().bottom,
+  }))
+  const initial = await layout()
+  assert.equal(initial.height, 720)
+  assert.ok(Math.abs(initial.controlsBottom - 690) <= 1)
+
+  reloaded = true
+  await page.reload()
+  await page.getByRole('button', { name: 'Connect scale', exact: true }).waitFor()
+  assert.deepEqual(await layout(), initial)
+
+  await library(page)
+  await page.getByRole('button', { name: 'Daily brew menu', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight > innerHeight))
+})
+
 test('library and editor validate, derive, reorder and persist at 320px and in landscape', async (t) => {
   const ctx = await context(t, { viewport: { width: 320, height: 700 } })
   const page = await ctx.newPage()
@@ -907,9 +938,9 @@ test('an installed update waits during brewing and applies after manual completi
   update = true
   await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
   await page.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting)
-  assert.equal(await page.getByText('Rill update available').count(), 0)
+  assert.equal(await page.getByText('rill update available').count(), 0)
   await page.getByRole('button', { name: 'Finish brew' }).click()
-  await page.getByText('Rill update available').waitFor()
+  await page.getByText('rill update available').waitFor()
   await page.getByRole('button', { name: 'Apply', exact: true }).click()
   const confirmation = page.getByRole('dialog', { name: 'Apply update', exact: true })
   await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -928,7 +959,7 @@ test('captures and archives the mobile screens', async (t) => {
   const importUrl = base + recipeFragment({ ...sample, name: 'Jeju pour-over' })
   await page.goto(base + 'dot-spike.html')
   assert.equal(await page.locator('html').getAttribute('lang'), 'en')
-  assert.equal(await page.title(), 'Rill · TIMEMORE diagnostics')
+  assert.equal(await page.title(), 'rill · TIMEMORE diagnostics')
   await page.getByRole('button', { name: 'Read battery' }).waitFor()
   await openBrew(page)
   await captureReviewScreenshots(page, { library, importUrl })

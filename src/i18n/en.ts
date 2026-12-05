@@ -1,3 +1,5 @@
+const appName = 'rill'
+
 export const en = {
   close: "Close",
   cancel: "Cancel",
@@ -103,7 +105,7 @@ export const en = {
   reconnectMock: "Reconnect mock scale",
   connectTimemore: "Connect TIMEMORE scale",
   reconnectTimemore: "Reconnect TIMEMORE scale",
-  bluetoothHelp: "To connect a physical scale, open Rill over HTTPS in Chrome on Android.",
+  bluetoothHelp: `To connect a physical scale, open ${appName} over HTTPS in Chrome on Android.`,
   scaleActionError: "Could not complete the scale action.",
   scaleSwitchBlocked: "You cannot switch scales during a brew.",
   tare: "Tare scale",
@@ -145,7 +147,7 @@ export const en = {
   overview: "Overview",
   zoom: "Zoom in",
   updateFailed: "Could not apply the update.",
-  updateAvailable: "Rill update available",
+  updateAvailable: `${appName} update available`,
   apply: "Apply",
   applying: "Applying…",
   later: "Later",
@@ -168,7 +170,7 @@ export const en = {
   bloom: "Bloom",
   singleStarter: "One cup · 1 pour",
   doubleStarter: "Two cups · 3 pours",
-  appName: "rill",
+  appName,
   appDescription: "A pour-over brewing scale companion and recipe editor",
   crcReflected: "Reflected",
   crcMsb: "MSB-first",
@@ -198,7 +200,7 @@ export const en = {
   secondsLabel: (seconds: string) => `${seconds} s`,
   grams: 'g',
   gramsPerSecond: 'g/s',
-  diagnosticPageTitle: 'Rill · TIMEMORE diagnostics',
+  diagnosticPageTitle: `${appName} · TIMEMORE diagnostics`,
   details: (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · '),
   weightLabel: (grams: string) => `${grams} g`,
   flowLabel: (rate: string) => `${rate} g/s`,

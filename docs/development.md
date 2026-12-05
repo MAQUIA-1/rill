@@ -1,4 +1,4 @@
-# Rill 개발과 검수
+# rill 개발과 검수
 
 ## 검사 실행
 
@@ -34,6 +34,6 @@ RILL_BASE_PATH=/rill/ npm run preview
 
 ## TIMEMORE 저울 진단
 
-Rill은 연결 시 모델 번호와 g 모드를 확인한다. TIMEMORE 공식 저장소에는 DOT(TES017)와 Basic 3 Link(TES016)가 호환 기기로 명시되어 있다. 패킷 상세 명세는 DOT를 기준으로 공개되어 있어 Basic 3 Link는 동일한 프레임 형식과 단위 환산을 적용하며 실기기 검증이 필요하다. 송신 CRC와 그램 단위의 무게 환산은 기존 `dot-scale`과 같은 방식으로 처리한다. [TIMEMORE 공식 BLE 저장소](https://github.com/TIMEMORE-COFFEE/open-scale-protocol)
+rill은 연결 시 모델 번호와 g 모드를 확인한다. TIMEMORE 공식 저장소에는 DOT(TES017)와 Basic 3 Link(TES016)가 호환 기기로 명시되어 있다. 패킷 상세 명세는 DOT를 기준으로 공개되어 있어 Basic 3 Link는 동일한 프레임 형식과 단위 환산을 적용하며 실기기 검증이 필요하다. 송신 CRC와 그램 단위의 무게 환산은 기존 `dot-scale`과 같은 방식으로 처리한다. [TIMEMORE 공식 BLE 저장소](https://github.com/TIMEMORE-COFFEE/open-scale-protocol)
 
 패킷을 수집할 때는 Android Chrome에서 HTTPS로 배포한 `dot-spike.html`을 연다. 로컬에 `docs/verification.md`가 있으면 실기기 검수 절차를 확인할 수 있다.

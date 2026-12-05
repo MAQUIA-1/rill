@@ -29,6 +29,11 @@ svg { display: block; max-width: 100%; }
     calc(var(--space-6) + env(safe-area-inset-bottom)) max(var(--screen-gutter), env(safe-area-inset-left));
 }
 
+/* Installed Chrome can overestimate the dynamic viewport height after a reload. */
+@media (display-mode: standalone) {
+  .app-shell { min-height: 100svh; }
+}
+
 @media (orientation: landscape) and (max-height: 500px) {
   .app-shell { padding-block-start: max(var(--space-3), env(safe-area-inset-top)); }
 }

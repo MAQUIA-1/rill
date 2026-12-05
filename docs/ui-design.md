@@ -1,4 +1,4 @@
-# Rill 디자인 원칙
+# rill 디자인 원칙
 
 ## Systemic Consistency
 
