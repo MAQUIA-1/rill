@@ -2,24 +2,27 @@
 
 [English](README.md) · **한국어**
 
-Rill은 핸드드립을 더 쉽게 따라갈 수 있게 돕는 모바일 웹 앱입니다. 실시간 그래프에서 지금까지 부은 물의 양과 붓는 속도를 한눈에 확인할 수 있습니다. 레시피를 선택하면 실제 붓기와 가이드를 함께 볼 수 있어 속도를 줄일 때, 잠시 기다릴 때, 다시 부을 때를 쉽게 알아볼 수 있습니다.
+Rill은 핸드드립용 모바일 웹 앱입니다. 실시간 무게와 유량을 레시피 가이드와 함께 그래프로 표시합니다.
 
 **[GitHub Pages에서 Rill 열기](https://maquia-1.github.io/rill/)**
 
-브루잉 화면 하단의 저울 메뉴에서 모의 저울을 연결하고 추출을 시작하세요. 실제 저울 없이도 전체 흐름을 체험할 수 있습니다.
-
 ## 주요 기능
 
-- **실시간 브루잉 그래프** — 레시피를 따라가거나 원하는 속도로 자유롭게 추출할 수 있습니다. 추출이 끝나면 그래프를 움직여 원하는 시점의 기록을 다시 볼 수 있습니다.
-- **레시피** — 기본 레시피로 시작하거나 붓기와 대기 단계, 리마인더 시각을 설정해 나만의 레시피를 만들 수 있습니다. 링크로 공유하거나 JSON 파일로 내보낼 수 있습니다.
-- **오프라인 브루잉** — 배포된 앱을 온라인에서 한 번 열면 이후 오프라인에서도 다시 열 수 있습니다. 레시피는 브라우저에 저장되며 JSON 파일로 백업할 수 있습니다.
+- 가이드 추출, 자유 추출 및 추출 후 그래프 확인
+- 붓기 단계, 대기 시간, 리마인더 시각 편집
+- 레시피 링크 공유 및 JSON 가져오기·내보내기
+- 최초 온라인 실행 후 오프라인 사용 및 레시피 로컬 저장
 
 ## 저울 지원
 
 - **TIMEMORE DOT (TES017)**
-- **TIMEMORE Black Mirror Basic 3 Link (TES016)** — 실기기 검증 전 시험 지원.
+- **TIMEMORE Black Mirror Basic 3 Link (TES016)** — 시험 지원
 
 다른 저울은 추후 지원할 예정입니다.
+
+## 브라우저 지원
+
+저울 연결에는 HTTPS와 Web Bluetooth가 필요합니다. Android, ChromeOS, macOS, Windows의 Chrome을 사용하세요. Linux에서는 실험 기능이며 Safari, Firefox, iOS·iPadOS의 일반 브라우저는 기본 지원하지 않습니다. [Chrome Web Bluetooth 가이드](https://developer.chrome.com/docs/capabilities/bluetooth) · [브라우저 호환성](https://developer.mozilla.org/en-US/docs/Web/API/Bluetooth/requestDevice#browser_compatibility)
 
 ## 로컬에서 실행
 
@@ -31,5 +34,3 @@ cd rill
 npm ci
 npm run dev
 ```
-
-Vite가 터미널에 표시하는 로컬 주소를 브라우저에서 여세요.

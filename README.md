@@ -2,24 +2,27 @@
 
 **English** · [한국어](README.ko.md)
 
-Rill is a mobile-friendly web app that makes pour-over coffee easier to follow. A live chart shows how much water you've poured and how fast it's flowing. With a recipe selected, you can see your pour alongside the guide and tell at a glance when to slow down, pause, or start the next pour.
+Rill is a mobile web app for pour-over coffee. It plots live weight and flow rate alongside a recipe guide.
 
 **[Try Rill on GitHub Pages](https://maquia-1.github.io/rill/)**
 
-Open the scale menu at the bottom of the brewing screen, connect the mock scale, and start a brew. You can try the entire flow without hardware.
-
 ## Features
 
-- **Live brewing chart** — Brew with a recipe guide or at your own pace. After brewing, move through the chart to review any point in your pour.
-- **Recipes** — Start with a built-in recipe or create your own with pour and wait steps and timed reminders. Share it by link or export it as JSON.
-- **Offline brewing** — After the hosted app loads online, you can reopen it offline. Recipes are stored in your browser and can be backed up as JSON.
+- Guided and free brewing with post-brew chart review
+- Recipe editing with pour steps, wait times, and timed reminders
+- Recipe sharing by link and JSON import/export
+- Offline access after the first online load and local recipe storage
 
 ## Scale support
 
 - **TIMEMORE DOT (TES017)**
-- **TIMEMORE Black Mirror Basic 3 Link (TES016)** — experimental, pending a test with the physical scale.
+- **TIMEMORE Black Mirror Basic 3 Link (TES016)** — experimental
 
 Support for more scales is planned.
+
+## Browser support
+
+Scale pairing requires HTTPS and Web Bluetooth. Use Chrome on Android, ChromeOS, macOS, or Windows. Web Bluetooth is experimental on Linux and unavailable by default in Safari, Firefox, and standard iOS/iPadOS browsers. [Chrome Web Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth) · [Browser compatibility](https://developer.mozilla.org/en-US/docs/Web/API/Bluetooth/requestDevice#browser_compatibility)
 
 ## Run locally
 
@@ -31,5 +34,3 @@ cd rill
 npm ci
 npm run dev
 ```
-
-Open the local URL printed by Vite.
